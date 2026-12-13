@@ -187,10 +187,19 @@ namespace CrayLdr
             g.setColour(Palette::separator);
             g.drawRoundedRectangle(track, 2.0f, 1.0f);
 
-            const float val = juce::jlimit(0.0f, 1.0f, metrics.bandStereo[static_cast<size_t>(i)]);
-            const float fh = (track.getHeight() - 4.0f) * val;
-            g.setColour(Palette::teal);
-            g.fillRoundedRectangle(track.getX() + 2.0f, track.getBottom() - 2.0f - fh, track.getWidth() - 4.0f, fh, 1.5f);
+            if (metrics.hasBandData)
+            {
+                const float val = juce::jlimit(0.0f, 1.0f, metrics.bandStereo[static_cast<size_t>(i)]);
+                const float fh = (track.getHeight() - 4.0f) * val;
+                g.setColour(Palette::teal);
+                g.fillRoundedRectangle(track.getX() + 2.0f, track.getBottom() - 2.0f - fh, track.getWidth() - 4.0f, fh, 1.5f);
+            }
+            else
+            {
+                g.setFont(CrayLookAndFeel::makeFont(8.0f, false, true));
+                g.setColour(Palette::textMuted);
+                g.drawText("--", track.toNearestInt(), juce::Justification::centred);
+            }
         }
     }
 } // namespace CrayLdr
