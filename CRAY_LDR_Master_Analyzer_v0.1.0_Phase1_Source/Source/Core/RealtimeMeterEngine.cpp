@@ -240,39 +240,42 @@ namespace CrayLdr
         int truePeakOffset = 0;
         while (truePeakOffset < count)
         {
-            const int chunk = juce::jmin(maximumBlockSize, count - truePeakOffset);
+            // Align analysis chunks to the 100 ms peak-history windows, while never
+            // exceeding the oversampler's preallocated maximum block size.
+            const std::uint64_t samplesToWindowEnd = truePeakWindowSamples - truePeakSamplesAccum;
+            const int chunkLimit = static_cast<int>(std::min<std::uint64_t>(
+                static_cast<std::uint64_t>(maximumBlockSize), samplesToWindowEnd));
+            const int chunk = juce::jmin(chunkLimit, count - truePeakOffset);
             for (int channel = 0; channel < 2; ++channel)
                 juce::FloatVectorOperations::copy(truePeakInputBuffer.getWritePointer(channel),
                     buffer.getReadPointer(channel, truePeakOffset), chunk);
             juce::dsp::AudioBlock<float> inputBlock(truePeakInputBuffer);
             auto chunkBlock = inputBlock.getSubBlock(0, static_cast<std::size_t>(chunk));
             auto oversampled = truePeakOversampler.processSamplesUp(chunkBlock);
-            for (std::size_t channel = 0; channel < 2; ++channel)
-                for (std::size_t sample = 0; sample < oversampled.getNumSamples(); ++sample)
-                {
-                    const float value = std::abs(oversampled.getSample(channel, sample));
-                    if (channel == 0) blockTruePeakL = juce::jmax(blockTruePeakL, value);
-                    else              blockTruePeakR = juce::jmax(blockTruePeakR, value);
-                }
+            float chunkTruePeakL = 0.0f, chunkTruePeakR = 0.0f;
+            for (std::size_t sample = 0; sample < oversampled.getNumSamples(); ++sample)
+            {
+                chunkTruePeakL = juce::jmax(chunkTruePeakL, std::abs(oversampled.getSample(0, sample)));
+                chunkTruePeakR = juce::jmax(chunkTruePeakR, std::abs(oversampled.getSample(1, sample)));
+            }
+            blockTruePeakL = juce::jmax(blockTruePeakL, chunkTruePeakL);
+            blockTruePeakR = juce::jmax(blockTruePeakR, chunkTruePeakR);
+            truePeakWindowPeak = juce::jmax(truePeakWindowPeak,
+                                             juce::jmax(chunkTruePeakL, chunkTruePeakR));
+            truePeakSamplesAccum += static_cast<std::uint64_t>(chunk);
+            if (truePeakSamplesAccum >= truePeakWindowSamples)
+            {
+                const std::size_t write = truePeakHistoryWrite.load(std::memory_order_relaxed);
+                truePeakHistory[write].store(truePeakWindowPeak, std::memory_order_relaxed);
+                truePeakHistoryWrite.store((write + 1) % static_cast<std::size_t>(truePeakHistorySize),
+                                           std::memory_order_release);
+                const int historyCount = truePeakHistoryCount.load(std::memory_order_relaxed);
+                if (historyCount < truePeakHistorySize)
+                    truePeakHistoryCount.store(historyCount + 1, std::memory_order_release);
+                truePeakSamplesAccum = 0;
+                truePeakWindowPeak = 0.0f;
+            }
             truePeakOffset += chunk;
-        }
-
-        const float blockTruePeakMax = juce::jmax(blockTruePeakL, blockTruePeakR);
-        truePeakWindowPeak = juce::jmax(truePeakWindowPeak, blockTruePeakMax);
-        truePeakSamplesAccum += static_cast<std::uint64_t>(count);
-        while (truePeakSamplesAccum >= truePeakWindowSamples)
-        {
-            const std::size_t write = truePeakHistoryWrite.load(std::memory_order_relaxed);
-            truePeakHistory[write].store(truePeakWindowPeak, std::memory_order_relaxed);
-            truePeakHistoryWrite.store((write + 1) % static_cast<std::size_t>(truePeakHistorySize),
-                                       std::memory_order_release);
-            const int historyCount = truePeakHistoryCount.load(std::memory_order_relaxed);
-            if (historyCount < truePeakHistorySize)
-                truePeakHistoryCount.store(historyCount + 1, std::memory_order_release);
-            truePeakSamplesAccum -= truePeakWindowSamples;
-            // Host blocks are normally much shorter than 100 ms. If a host supplies
-            // a larger block, conservatively carry its peak into each covered window.
-            truePeakWindowPeak = truePeakSamplesAccum > 0 ? blockTruePeakMax : 0.0f;
         }
 
         double sumL = 0.0, sumR = 0.0, sumMono = 0.0;

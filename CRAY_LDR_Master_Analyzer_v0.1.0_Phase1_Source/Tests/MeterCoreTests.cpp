@@ -99,8 +99,9 @@ int main()
     passed &= check(snapshot.loudness.hasLra, "LRA becomes available after sufficient programme duration");
     passed &= check(snapshot.loudness.loudnessRangeLu > 1.0f, "LRA responds to programme dynamics");
     passed &= check(snapshot.hasTruePeakShortTermData, "three-second True Peak history becomes available");
-    passed &= check(snapshot.truePeakShortTermMaxDb - snapshot.loudness.shortTermLufs > 2.0f,
-                    "PSR uses the peak and loudness from the same three-second window");
+    const float psr = snapshot.truePeakShortTermMaxDb - snapshot.loudness.shortTermLufs;
+    passed &= check(psr > 2.0f && psr < 4.5f,
+                    "PSR uses aligned peak and loudness from the same three-second window");
 
     // Inter-sample peak test: a 20 kHz tone sampled 15 degrees off its positive peak.
     engine.reset();
