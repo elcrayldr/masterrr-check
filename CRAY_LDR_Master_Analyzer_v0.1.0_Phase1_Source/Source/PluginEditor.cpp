@@ -85,6 +85,7 @@ namespace CrayLdr
             snap.peaks.clipCount = static_cast<int>(juce::jmin<std::uint64_t>(realtime.clipEvents, 2147483647u));
             snap.peaks.isClipping = realtime.clipEvents > 0;
             snap.peaks.hasValidData = true;
+            snap.peaks.hasTruePeakData = false; // True Peak oversampling is not implemented yet.
             snap.loudness.rmsDb = realtime.rmsStereoDb;
             snap.loudness.integratedLufs = realtime.loudness.integratedLufs;
             snap.loudness.shortTermLufs = realtime.loudness.shortTermLufs;
@@ -102,6 +103,9 @@ namespace CrayLdr
             snap.stereo.widthPercent = realtime.widthPercent;
             snap.stereo.monoLossDb = realtime.monoLossDb;
             snap.stereo.monoCompatible = realtime.correlation >= 0.0f;
+            snap.stereo.vectorPoints.clear(); // No real vectorscope buffer has been implemented yet.
+            snap.stereo.bandStereo.fill(0.0f);
+            snap.stereo.hasBandData = false;
             snap.stereo.hasValidData = true;
         }
 
