@@ -147,8 +147,18 @@ namespace CrayLdr
                     integratedBlocks[integratedWrite] = e400;
                     integratedWrite = (integratedWrite + 1) % integratedBlocks.size();
                     integratedCount = std::min(integratedCount + 1, integratedBlocks.size());
-                    if (++hopsSinceIntegratedUpdate >= 10)
+                    if (hasIntegrated.load(std::memory_order_relaxed))
                     {
+                        if (++hopsSinceIntegratedUpdate >= 10)
+                        {
+                            hopsSinceIntegratedUpdate = 0;
+                            updateIntegrated();
+                        }
+                    }
+                    else if (energyToLufs(e400) >= kAbsoluteGateLufs)
+                    {
+                        // Start integrated gating as soon as the first valid block arrives;
+                        // avoid repeatedly scanning an all-silent history.
                         hopsSinceIntegratedUpdate = 0;
                         updateIntegrated();
                     }
