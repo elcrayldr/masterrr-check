@@ -61,7 +61,7 @@ namespace CrayLdr
         double cross = 0.0;
         double sumSide = 0.0, sumMid = 0.0;
         float blockPeakL = 0.0f, blockPeakR = 0.0f;
-        bool clippedL = false, clippedR = false;
+        std::uint64_t newClipEvents = 0;
 
         for (int i = 0; i < count; ++i)
         {
@@ -83,8 +83,12 @@ namespace CrayLdr
             sumMid += mid * mid;
             sumSide += side * side;
 
-            clippedL = clippedL || al >= kClipThreshold;
-            clippedR = clippedR || ar >= kClipThreshold;
+            const bool nowClippingL = al >= kClipThreshold;
+            const bool nowClippingR = ar >= kClipThreshold;
+            if (nowClippingL && !wasClippingL) ++newClipEvents;
+            if (nowClippingR && !wasClippingR) ++newClipEvents;
+            wasClippingL = nowClippingL;
+            wasClippingR = nowClippingR;
         }
 
         const double invN = 1.0 / static_cast<double>(count);
@@ -115,10 +119,7 @@ namespace CrayLdr
         const double stereoDb = toDb(std::sqrt(std::max(0.0f, meanStereo)));
         monoLossDb.store(static_cast<float>(juce::jlimit(-100.0, 24.0, stereoDb - monoDb)), std::memory_order_relaxed);
 
-        if (clippedL && !wasClippingL) clipEvents.fetch_add(1, std::memory_order_relaxed);
-        if (clippedR && !wasClippingR) clipEvents.fetch_add(1, std::memory_order_relaxed);
-        wasClippingL = clippedL;
-        wasClippingR = clippedR;
+        if (newClipEvents > 0) clipEvents.fetch_add(newClipEvents, std::memory_order_relaxed);
         samplesProcessed.fetch_add(static_cast<std::uint64_t>(count), std::memory_order_relaxed);
         hasData.store(true, std::memory_order_release);
     }
