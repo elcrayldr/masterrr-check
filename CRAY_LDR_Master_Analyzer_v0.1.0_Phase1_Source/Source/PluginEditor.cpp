@@ -97,9 +97,11 @@ namespace CrayLdr
             snap.loudness.loudnessRangeLu = realtime.loudness.loudnessRangeLu;
             snap.loudness.hasLraData = realtime.loudness.hasLra;
             snap.loudness.crestFactorDb = juce::jmax(realtime.samplePeakLDb, realtime.samplePeakRDb) - realtime.rmsStereoDb;
-            snap.loudness.hasCrestFactorData = realtime.hasData;
+            snap.loudness.hasCrestFactorData = realtime.hasData && realtime.rmsStereoDb > -99.9f;
             snap.loudness.psrDb = juce::jmax(realtime.truePeakLDb, realtime.truePeakRDb) - realtime.loudness.shortTermLufs;
-            snap.loudness.hasPsrData = realtime.hasData && realtime.loudness.hasShortTerm;
+            snap.loudness.hasPsrData = realtime.hasData && realtime.loudness.hasShortTerm
+                && realtime.loudness.shortTermLufs > -70.0f
+                && juce::jmax(realtime.truePeakLDb, realtime.truePeakRDb) > -70.0f;
             snap.loudness.hasIntegratedLufsData = realtime.loudness.hasIntegrated;
             snap.loudness.hasShortTermLufsData = realtime.loudness.hasShortTerm;
             snap.loudness.hasMomentaryLufsData = realtime.loudness.hasMomentary;
