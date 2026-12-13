@@ -177,7 +177,7 @@ namespace CrayLdr
         peaksPanel.setData(snap.peaks, state.getActiveTarget(), mode);
         stereoPanel.setData(snap.stereo, state.isMonoCheckEnabled(), mode);
         tonalPanel.setData(snap.tonal, mode);
-        spectrumPanel.setData(snap.spectrum, state.getSpectrumMode(), state.isReferenceVisible(), state.isSpectrumFrozen());
+        spectrumPanel.setData(snap.spectrum, state.getSpectrumMode(), false, state.isSpectrumFrozen());
         alertsBar.setData(snap.alerts, state.isHistoryOpen());
         settingsOverlay.setVisible(state.isSettingsOpen());
         settingsOverlay.syncFromState(state, &state);
