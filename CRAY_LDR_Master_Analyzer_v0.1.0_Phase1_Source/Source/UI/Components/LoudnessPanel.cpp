@@ -80,7 +80,7 @@ namespace CrayLdr
         auto topRow = area.removeFromTop(52);
         g.setFont(CrayLookAndFeel::makeFont(40.0f, true, true));
         g.setColour(lufsColour);
-        const juce::String intStr = metrics.hasValidData ? juce::String(metrics.integratedLufs, 1) : "--.-";
+        const juce::String intStr = (metrics.hasValidData || metrics.hasLufsData) ? juce::String(metrics.integratedLufs, 1) : "--.-";
         g.drawText(intStr, topRow.removeFromLeft(138), juce::Justification::centredLeft);
 
         auto unitCol = topRow.reduced(2, 6);
@@ -95,7 +95,7 @@ namespace CrayLdr
         auto secRow = area.removeFromTop(24);
         g.setFont(CrayLookAndFeel::makeFont(15.0f, true, true));
         g.setColour(Palette::textPrimary);
-        g.drawText(metrics.hasValidData ? juce::String(metrics.shortTermLufs, 1) : "--.-",
+        g.drawText((metrics.hasValidData || metrics.hasLufsData) ? juce::String(metrics.shortTermLufs, 1) : "--.-",
                    secRow.removeFromLeft(58), juce::Justification::centredLeft);
         g.setFont(CrayLookAndFeel::makeFont(9.5f, true));
         g.setColour(Palette::textSecondary);
@@ -162,7 +162,7 @@ namespace CrayLdr
         g.setColour(Palette::brandRed);
         g.drawRect(tLeft, barY - 2.0f, std::max(4.0f, tRight - tLeft), 10.0f, 1.0f);
 
-        if (metrics.hasValidData)
+        if (metrics.hasValidData || metrics.hasLufsData)
         {
             const float markerX = mapLufs(metrics.integratedLufs);
             g.setColour(lufsColour);
@@ -220,7 +220,7 @@ namespace CrayLdr
             auto psrBar = area.removeFromTop(6).toFloat();
             g.setColour(Palette::surfaceInner);
             g.fillRoundedRectangle(psrBar, 3.0f);
-            const float norm = juce::jlimit(0.0f, 1.0f, metrics.psrDb / 20.0f);
+            const float norm = metrics.hasValidData ? juce::jlimit(0.0f, 1.0f, metrics.psrDb / 20.0f) : 0.0f;
             g.setColour(Palette::brandRed.withAlpha(0.85f));
             g.fillRoundedRectangle(psrBar.withWidth(psrBar.getWidth() * norm), 3.0f);
         }
