@@ -2,7 +2,8 @@
 
 #include <JuceHeader.h>
 #include <atomic>
-#include <cstdint>\n#include "LoudnessMeter.h"
+#include <cstdint>
+#include "LoudnessMeter.h"
 
 namespace CrayLdr
 {
@@ -14,7 +15,8 @@ namespace CrayLdr
         float samplePeakRDb = -100.0f;
         float peakHoldLDb = -100.0f;
         float peakHoldRDb = -100.0f;
-        float rmsLDb = -100.0f;\n        LoudnessSnapshot loudness;
+        float rmsLDb = -100.0f;
+        LoudnessSnapshot loudness;
         float rmsRDb = -100.0f;
         float rmsStereoDb = -100.0f;
         float correlation = 0.0f;
@@ -29,14 +31,15 @@ namespace CrayLdr
     class RealtimeMeterEngine final
     {
     public:
-        void prepare(double newSampleRate) noexcept;
+        void prepare(double newSampleRate);
         void reset() noexcept;
         void processBlock(const juce::AudioBuffer<float>& buffer) noexcept;
         RealtimeMeterSnapshot readSnapshot() const noexcept;
 
     private:
         static float toDb(float linear) noexcept;
-        static void storePeak(std::atomic<float>& destination, float value) noexcept;\n        void resetState() noexcept;
+        static void storePeak(std::atomic<float>& destination, float value) noexcept;
+        void resetState() noexcept;
 
         std::atomic<float> peakL { 0.0f }, peakR { 0.0f }; // current block peaks
         std::atomic<float> peakHoldL { 0.0f }, peakHoldR { 0.0f };
@@ -44,7 +47,9 @@ namespace CrayLdr
         std::atomic<float> correlation { 0.0f }, balanceDb { 0.0f };
         std::atomic<float> widthPercent { 0.0f }, monoLossDb { 0.0f };
         std::atomic<std::uint64_t> clipEvents { 0 }, samplesProcessed { 0 };
-        std::atomic<bool> hasData { false };\n        std::atomic<bool> resetRequested { false };\n        LoudnessMeter loudnessMeter;
+        std::atomic<bool> hasData { false };
+        std::atomic<bool> resetRequested { false };
+        LoudnessMeter loudnessMeter;
         double sampleRate = 48000.0;
         bool wasClippingL = false;
         bool wasClippingR = false;
