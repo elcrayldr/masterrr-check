@@ -31,7 +31,10 @@ namespace CrayLdr
         juce::ScopedNoDenormals noDenormals;
         juce::ignoreUnused(midiMessages);
 
-        // Analysis reads input samples only; the audio signal remains untouched.\n        meterEngine.processBlock(buffer);\n\n        // STRICT PASS-THROUGH: Do not alter audio in any way.
+        // Analysis reads input samples only; the audio signal remains untouched.
+        meterEngine.processBlock(buffer);
+
+        // STRICT PASS-THROUGH: Do not alter audio in any way.
         const auto totalNumInputChannels  = getTotalNumInputChannels();
         const auto totalNumOutputChannels = getTotalNumOutputChannels();
         for (auto i = totalNumInputChannels; i < totalNumOutputChannels; ++i)
