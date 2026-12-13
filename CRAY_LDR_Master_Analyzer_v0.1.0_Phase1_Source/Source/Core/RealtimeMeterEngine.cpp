@@ -19,6 +19,7 @@ namespace CrayLdr
         truePeakInputBuffer.setSize(2, maximumBlockSize, false, false, true);
         truePeakOversampler.initProcessing(static_cast<std::size_t>(maximumBlockSize));
         truePeakOversampler.reset();
+        prepareSpectrum();
         resetState();
     }
 
@@ -49,7 +50,96 @@ namespace CrayLdr
         clipEvents.store(0, std::memory_order_relaxed);
         samplesProcessed.store(0, std::memory_order_relaxed);
         hasData.store(false, std::memory_order_release);
+        hasSpectrumData.store(false, std::memory_order_release);
+        spectrumWriteIndex = 0;
+        spectrumSamplesSinceUpdate = 0;
+        spectrumSamplesAccumulated = 0;
         wasClippingL = wasClippingR = false;
+    }
+
+    void RealtimeMeterEngine::prepareSpectrum() noexcept
+    {
+        spectrumWindowSum = 0.0f;
+        for (int i = 0; i < spectrumFftSize; ++i)
+        {
+            const float phase = juce::MathConstants<float>::twoPi * static_cast<float>(i)
+                              / static_cast<float>(spectrumFftSize - 1);
+            spectrumWindow[static_cast<std::size_t>(i)] = 0.5f - 0.5f * std::cos(phase);
+            spectrumWindowSum += spectrumWindow[static_cast<std::size_t>(i)];
+        }
+
+        const float maxHz = static_cast<float>(juce::jmin(20000.0, sampleRate * 0.5));
+        const float minHz = juce::jmin(20.0f, maxHz * 0.25f);
+        const float ratio = maxHz / minHz;
+        for (int i = 0; i <= spectrumBinCount; ++i)
+            spectrumEdgesHz[static_cast<std::size_t>(i)] =
+                minHz * std::pow(ratio, static_cast<float>(i) / static_cast<float>(spectrumBinCount));
+
+        for (int i = 0; i < spectrumBinCount; ++i)
+        {
+            spectrumLrDb[static_cast<std::size_t>(i)].store(-100.0f, std::memory_order_relaxed);
+            spectrumMidDb[static_cast<std::size_t>(i)].store(-100.0f, std::memory_order_relaxed);
+            spectrumSideDb[static_cast<std::size_t>(i)].store(-100.0f, std::memory_order_relaxed);
+        }
+    }
+
+    void RealtimeMeterEngine::processSpectrum(const float* left, const float* right, int numSamples) noexcept
+    {
+        constexpr float normaliserFloor = 1.0e-12f;
+        const float binHz = static_cast<float>(sampleRate) / static_cast<float>(spectrumFftSize);
+        const float amplitudeScale = 2.0f / juce::jmax(1.0f, spectrumWindowSum);
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float mid = 0.5f * (left[i] + right[i]);
+            const float side = 0.5f * (left[i] - right[i]);
+            spectrumMidRing[spectrumWriteIndex] = mid;
+            spectrumSideRing[spectrumWriteIndex] = side;
+            spectrumWriteIndex = (spectrumWriteIndex + 1) % static_cast<std::size_t>(spectrumFftSize);
+            spectrumSamplesAccumulated = juce::jmin(spectrumFftSize, spectrumSamplesAccumulated + 1);
+
+            if (++spectrumSamplesSinceUpdate < spectrumHopSize || spectrumSamplesAccumulated < spectrumFftSize)
+                continue;
+            spectrumSamplesSinceUpdate = 0;
+
+            for (int n = 0; n < spectrumFftSize; ++n)
+            {
+                const std::size_t index = (spectrumWriteIndex + static_cast<std::size_t>(n))
+                                        % static_cast<std::size_t>(spectrumFftSize);
+                const float window = spectrumWindow[static_cast<std::size_t>(n)];
+                spectrumMidFftData[static_cast<std::size_t>(n)] = spectrumMidRing[index] * window;
+                spectrumSideFftData[static_cast<std::size_t>(n)] = spectrumSideRing[index] * window;
+            }
+            std::fill(spectrumMidFftData.begin() + spectrumFftSize, spectrumMidFftData.end(), 0.0f);
+            std::fill(spectrumSideFftData.begin() + spectrumFftSize, spectrumSideFftData.end(), 0.0f);
+            spectrumFft.performFrequencyOnlyForwardTransform(spectrumMidFftData.data(), true);
+            spectrumFft.performFrequencyOnlyForwardTransform(spectrumSideFftData.data(), true);
+
+            for (int band = 0; band < spectrumBinCount; ++band)
+            {
+                const float lowHz = spectrumEdgesHz[static_cast<std::size_t>(band)];
+                const float highHz = spectrumEdgesHz[static_cast<std::size_t>(band + 1)];
+                int firstBin = juce::jlimit(1, spectrumFftSize / 2,
+                    static_cast<int>(std::floor(lowHz / binHz)));
+                int lastBin = juce::jlimit(firstBin, spectrumFftSize / 2,
+                    static_cast<int>(std::ceil(highHz / binHz)));
+
+                float midMagnitude = 0.0f;
+                float sideMagnitude = 0.0f;
+                for (int fftBin = firstBin; fftBin <= lastBin; ++fftBin)
+                {
+                    midMagnitude = juce::jmax(midMagnitude, spectrumMidFftData[static_cast<std::size_t>(fftBin)] * amplitudeScale);
+                    sideMagnitude = juce::jmax(sideMagnitude, spectrumSideFftData[static_cast<std::size_t>(fftBin)] * amplitudeScale);
+                }
+
+                const float lrMagnitude = std::sqrt(midMagnitude * midMagnitude + sideMagnitude * sideMagnitude);
+                const auto index = static_cast<std::size_t>(band);
+                spectrumMidDb[index].store(20.0f * std::log10(juce::jmax(normaliserFloor, midMagnitude)), std::memory_order_relaxed);
+                spectrumSideDb[index].store(20.0f * std::log10(juce::jmax(normaliserFloor, sideMagnitude)), std::memory_order_relaxed);
+                spectrumLrDb[index].store(20.0f * std::log10(juce::jmax(normaliserFloor, lrMagnitude)), std::memory_order_relaxed);
+            }
+            hasSpectrumData.store(true, std::memory_order_release);
+        }
     }
 
     float RealtimeMeterEngine::toDb(float linear) noexcept
@@ -171,6 +261,7 @@ namespace CrayLdr
 
         if (newClipEvents > 0) clipEvents.fetch_add(newClipEvents, std::memory_order_relaxed);
         samplesProcessed.fetch_add(static_cast<std::uint64_t>(count), std::memory_order_relaxed);
+        processSpectrum(left, right, count);
         hasData.store(true, std::memory_order_release);
     }
 
@@ -195,6 +286,13 @@ namespace CrayLdr
         s.clipEvents = clipEvents.load(std::memory_order_relaxed);
         s.samplesProcessed = samplesProcessed.load(std::memory_order_relaxed);
         s.hasData = hasData.load(std::memory_order_acquire);
+        for (std::size_t i = 0; i < spectrumBinCount; ++i)
+        {
+            s.spectrumLrDb[i] = spectrumLrDb[i].load(std::memory_order_relaxed);
+            s.spectrumMidDb[i] = spectrumMidDb[i].load(std::memory_order_relaxed);
+            s.spectrumSideDb[i] = spectrumSideDb[i].load(std::memory_order_relaxed);
+        }
+        s.hasSpectrumData = hasSpectrumData.load(std::memory_order_acquire);
         s.loudness = loudnessMeter.readSnapshot();
         return s;
     }
