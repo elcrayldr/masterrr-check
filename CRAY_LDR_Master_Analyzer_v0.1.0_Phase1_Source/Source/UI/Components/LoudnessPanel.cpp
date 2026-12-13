@@ -27,7 +27,7 @@ namespace CrayLdr
         const float shortDiff = metrics.shortTermLufs - activeTarget.targetLufs;
         juce::Colour lufsColour = Palette::textMuted;
         juce::String stateText = "SIN DATOS";
-        if (metrics.hasValidData)
+        if (metrics.hasValidData || metrics.hasLufsData)
         {
             if (std::abs(shortDiff) <= activeTarget.lufsToleranceLu)
             {
@@ -56,7 +56,7 @@ namespace CrayLdr
             auto left = row.removeFromLeft(row.getWidth() * 0.56f);
             g.setFont(CrayLookAndFeel::makeFont(34.0f, true, true));
             g.setColour(lufsColour);
-            g.drawText(metrics.hasValidData ? juce::String(metrics.shortTermLufs, 1) : "--.-",
+            g.drawText((metrics.hasValidData || metrics.hasLufsData) ? juce::String(metrics.shortTermLufs, 1) : "--.-",
                        left.removeFromTop(38), juce::Justification::centredLeft);
             g.setFont(CrayLookAndFeel::makeFont(9.5f, false));
             g.setColour(Palette::textSecondary);
@@ -64,7 +64,7 @@ namespace CrayLdr
 
             g.setFont(CrayLookAndFeel::makeFont(22.0f, true, true));
             g.setColour(Palette::textPrimary);
-            g.drawText(metrics.hasValidData ? juce::String(metrics.integratedLufs, 1) : "--.-",
+            g.drawText((metrics.hasValidData || metrics.hasLufsData) ? juce::String(metrics.integratedLufs, 1) : "--.-",
                        row.removeFromTop(28), juce::Justification::centredRight);
             g.setFont(CrayLookAndFeel::makeFont(9.5f, false));
             g.setColour(Palette::textSecondary);
@@ -103,7 +103,7 @@ namespace CrayLdr
 
         g.setFont(CrayLookAndFeel::makeFont(15.0f, true, true));
         g.setColour(Palette::textPrimary);
-        g.drawText(metrics.hasValidData ? juce::String(metrics.momentaryLufs, 1) : "--.-",
+        g.drawText((metrics.hasValidData || metrics.hasLufsData) ? juce::String(metrics.momentaryLufs, 1) : "--.-",
                    secRow.removeFromLeft(58), juce::Justification::centredLeft);
         g.setFont(CrayLookAndFeel::makeFont(9.5f, true));
         g.setColour(Palette::textSecondary);
@@ -190,14 +190,14 @@ namespace CrayLdr
         g.drawText("LRA", dynRow1.removeFromLeft(36), juce::Justification::centredLeft);
         g.setFont(CrayLookAndFeel::makeFont(10.5f, true, true));
         g.setColour(Palette::textPrimary);
-        g.drawText(juce::String(metrics.loudnessRangeLu, 1) + " LU", dynRow1.removeFromLeft(70), juce::Justification::centredLeft);
+        g.drawText(metrics.hasValidData ? juce::String(metrics.loudnessRangeLu, 1) + " LU" : "--.- LU", dynRow1.removeFromLeft(70), juce::Justification::centredLeft);
 
         g.setFont(CrayLookAndFeel::makeFont(9.5f, true));
         g.setColour(Palette::textSecondary);
         g.drawText("CREST", dynRow1.removeFromLeft(44), juce::Justification::centredLeft);
         g.setFont(CrayLookAndFeel::makeFont(10.5f, true, true));
         g.setColour(Palette::cyan);
-        g.drawText(juce::String(metrics.crestFactorDb, 1) + " dB", dynRow1, juce::Justification::centredRight);
+        g.drawText(metrics.hasValidData ? juce::String(metrics.crestFactorDb, 1) + " dB" : "--.- dB", dynRow1, juce::Justification::centredRight);
 
         auto dynRow2 = area.removeFromTop(20);
         g.setFont(CrayLookAndFeel::makeFont(9.5f, true));
@@ -205,14 +205,14 @@ namespace CrayLdr
         g.drawText("PSR", dynRow2.removeFromLeft(36), juce::Justification::centredLeft);
         g.setFont(CrayLookAndFeel::makeFont(10.5f, true, true));
         g.setColour(Palette::textPrimary);
-        g.drawText(juce::String(metrics.psrDb, 1) + " dB", dynRow2.removeFromLeft(70), juce::Justification::centredLeft);
+        g.drawText(metrics.hasValidData ? juce::String(metrics.psrDb, 1) + " dB" : "--.- dB", dynRow2.removeFromLeft(70), juce::Justification::centredLeft);
 
         g.setFont(CrayLookAndFeel::makeFont(9.5f, true));
         g.setColour(Palette::textSecondary);
         g.drawText("RMS", dynRow2.removeFromLeft(36), juce::Justification::centredLeft);
         g.setFont(CrayLookAndFeel::makeFont(10.5f, true, true));
         g.setColour(Palette::textPrimary);
-        g.drawText(juce::String(metrics.rmsDb, 1) + " dB", dynRow2, juce::Justification::centredRight);
+        g.drawText((metrics.hasValidData || metrics.hasRmsData) ? juce::String(metrics.rmsDb, 1) + " dB" : "--.- dB", dynRow2, juce::Justification::centredRight);
 
         // PSR horizontal bar
         if (area.getHeight() >= 10)
