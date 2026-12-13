@@ -59,7 +59,7 @@ namespace CrayLdr
         float rmsDb           = -70.0f;
         float psrDb           = 0.0f;    // Peak to Short-Term Loudness Ratio
         float peakToAvgDiffDb = 0.0f;
-        bool  hasValidData    = false;
+        bool  hasValidData    = false;\n        bool  hasLufsData     = false;\n        bool  hasRmsData      = false;
     };
 
     struct PeakMetrics
