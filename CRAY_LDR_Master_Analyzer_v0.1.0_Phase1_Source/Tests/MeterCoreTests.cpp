@@ -61,7 +61,10 @@ int main()
     passed &= check(near(snapshot.correlation, 1.0f, 0.001f), "dual-mono correlation is +1");
     passed &= check(snapshot.loudness.hasIntegrated, "Integrated LUFS becomes available after active programme");
     passed &= check(snapshot.hasSpectrumData, "FFT spectrum becomes available after 4096 samples");
-    passed &= check(snapshot.spectrumLrDb[60] > -50.0f, "FFT produces non-floor spectral energy");
+    float maxSpectrumDb = -100.0f;
+    for (const float binDb : snapshot.spectrumLrDb)
+        maxSpectrumDb = juce::jmax(maxSpectrumDb, binDb);
+    passed &= check(maxSpectrumDb > -22.0f, "FFT produces calibrated non-floor spectral energy");
 
     // Anti-phase material must report negative correlation and severe mono loss.
     engine.reset();
