@@ -92,6 +92,8 @@ namespace CrayLdr
         for (int i = 0; i < numSamples; ++i)
         {
             const float mid = 0.5f * (left[i] + right[i]);
+            spectrumLeftRing[spectrumWriteIndex] = left[i];
+            spectrumRightRing[spectrumWriteIndex] = right[i];
             const float side = 0.5f * (left[i] - right[i]);
             spectrumMidRing[spectrumWriteIndex] = mid;
             spectrumSideRing[spectrumWriteIndex] = side;
@@ -107,11 +109,17 @@ namespace CrayLdr
                 const std::size_t index = (spectrumWriteIndex + static_cast<std::size_t>(n))
                                         % static_cast<std::size_t>(spectrumFftSize);
                 const float window = spectrumWindow[static_cast<std::size_t>(n)];
+                spectrumLeftFftData[static_cast<std::size_t>(n)] = spectrumLeftRing[index] * window;
+                spectrumRightFftData[static_cast<std::size_t>(n)] = spectrumRightRing[index] * window;
                 spectrumMidFftData[static_cast<std::size_t>(n)] = spectrumMidRing[index] * window;
                 spectrumSideFftData[static_cast<std::size_t>(n)] = spectrumSideRing[index] * window;
             }
+            std::fill(spectrumLeftFftData.begin() + spectrumFftSize, spectrumLeftFftData.end(), 0.0f);
+            std::fill(spectrumRightFftData.begin() + spectrumFftSize, spectrumRightFftData.end(), 0.0f);
             std::fill(spectrumMidFftData.begin() + spectrumFftSize, spectrumMidFftData.end(), 0.0f);
             std::fill(spectrumSideFftData.begin() + spectrumFftSize, spectrumSideFftData.end(), 0.0f);
+            spectrumFft.performFrequencyOnlyForwardTransform(spectrumLeftFftData.data(), true);
+            spectrumFft.performFrequencyOnlyForwardTransform(spectrumRightFftData.data(), true);
             spectrumFft.performFrequencyOnlyForwardTransform(spectrumMidFftData.data(), true);
             spectrumFft.performFrequencyOnlyForwardTransform(spectrumSideFftData.data(), true);
 
@@ -124,15 +132,19 @@ namespace CrayLdr
                 int lastBin = juce::jlimit(firstBin, spectrumFftSize / 2,
                     static_cast<int>(std::ceil(highHz / binHz)));
 
+                float leftMagnitude = 0.0f;
+                float rightMagnitude = 0.0f;
                 float midMagnitude = 0.0f;
                 float sideMagnitude = 0.0f;
                 for (int fftBin = firstBin; fftBin <= lastBin; ++fftBin)
                 {
+                    leftMagnitude = juce::jmax(leftMagnitude, spectrumLeftFftData[static_cast<std::size_t>(fftBin)] * amplitudeScale);
+                    rightMagnitude = juce::jmax(rightMagnitude, spectrumRightFftData[static_cast<std::size_t>(fftBin)] * amplitudeScale);
                     midMagnitude = juce::jmax(midMagnitude, spectrumMidFftData[static_cast<std::size_t>(fftBin)] * amplitudeScale);
                     sideMagnitude = juce::jmax(sideMagnitude, spectrumSideFftData[static_cast<std::size_t>(fftBin)] * amplitudeScale);
                 }
 
-                const float lrMagnitude = std::sqrt(midMagnitude * midMagnitude + sideMagnitude * sideMagnitude);
+                const float lrMagnitude = std::sqrt(0.5f * (leftMagnitude * leftMagnitude + rightMagnitude * rightMagnitude));
                 const auto index = static_cast<std::size_t>(band);
                 spectrumMidDb[index].store(20.0f * std::log10(juce::jmax(normaliserFloor, midMagnitude)), std::memory_order_relaxed);
                 spectrumSideDb[index].store(20.0f * std::log10(juce::jmax(normaliserFloor, sideMagnitude)), std::memory_order_relaxed);
