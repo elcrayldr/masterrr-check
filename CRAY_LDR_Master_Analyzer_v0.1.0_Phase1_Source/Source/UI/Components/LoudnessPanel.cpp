@@ -190,14 +190,14 @@ namespace CrayLdr
         g.drawText("LRA", dynRow1.removeFromLeft(36), juce::Justification::centredLeft);
         g.setFont(CrayLookAndFeel::makeFont(10.5f, true, true));
         g.setColour(Palette::textPrimary);
-        g.drawText(metrics.hasValidData ? juce::String(metrics.loudnessRangeLu, 1) + " LU" : "--.- LU", dynRow1.removeFromLeft(70), juce::Justification::centredLeft);
+        g.drawText(metrics.hasLraData ? juce::String(metrics.loudnessRangeLu, 1) + " LU" : "--.- LU", dynRow1.removeFromLeft(70), juce::Justification::centredLeft);
 
         g.setFont(CrayLookAndFeel::makeFont(9.5f, true));
         g.setColour(Palette::textSecondary);
         g.drawText("CREST", dynRow1.removeFromLeft(44), juce::Justification::centredLeft);
         g.setFont(CrayLookAndFeel::makeFont(10.5f, true, true));
         g.setColour(Palette::cyan);
-        g.drawText(metrics.hasValidData ? juce::String(metrics.crestFactorDb, 1) + " dB" : "--.- dB", dynRow1, juce::Justification::centredRight);
+        g.drawText(metrics.hasCrestFactorData ? juce::String(metrics.crestFactorDb, 1) + " dB" : "--.- dB", dynRow1, juce::Justification::centredRight);
 
         auto dynRow2 = area.removeFromTop(20);
         g.setFont(CrayLookAndFeel::makeFont(9.5f, true));
@@ -205,7 +205,7 @@ namespace CrayLdr
         g.drawText("PSR", dynRow2.removeFromLeft(36), juce::Justification::centredLeft);
         g.setFont(CrayLookAndFeel::makeFont(10.5f, true, true));
         g.setColour(Palette::textPrimary);
-        g.drawText(metrics.hasValidData ? juce::String(metrics.psrDb, 1) + " dB" : "--.- dB", dynRow2.removeFromLeft(70), juce::Justification::centredLeft);
+        g.drawText(metrics.hasPsrData ? juce::String(metrics.psrDb, 1) + " dB" : "--.- dB", dynRow2.removeFromLeft(70), juce::Justification::centredLeft);
 
         g.setFont(CrayLookAndFeel::makeFont(9.5f, true));
         g.setColour(Palette::textSecondary);
@@ -220,7 +220,7 @@ namespace CrayLdr
             auto psrBar = area.removeFromTop(6).toFloat();
             g.setColour(Palette::surfaceInner);
             g.fillRoundedRectangle(psrBar, 3.0f);
-            const float norm = metrics.hasValidData ? juce::jlimit(0.0f, 1.0f, metrics.psrDb / 20.0f) : 0.0f;
+            const float norm = metrics.hasPsrData ? juce::jlimit(0.0f, 1.0f, metrics.psrDb / 20.0f) : 0.0f;
             g.setColour(Palette::brandRed.withAlpha(0.85f));
             g.fillRoundedRectangle(psrBar.withWidth(psrBar.getWidth() * norm), 3.0f);
         }
