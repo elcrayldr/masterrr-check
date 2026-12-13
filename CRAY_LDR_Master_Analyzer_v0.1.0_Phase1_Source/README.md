@@ -14,7 +14,10 @@ Plugin VST3 de medición y análisis para mastering. **Estado: motor DSP en tiem
 - **Estéreo:** correlación L/R, balance, anchura Mid/Side, pérdida al sumar a mono y traza de vectorscopio.
 - **FFT:** ventana Hann de 4096 muestras, salto de 1024, 128 bandas logarítmicas y vistas L/R o Mid/Side.
 - **Bandas RMS:** 20–120 Hz, 120 Hz–2 kHz, 2–7.5 kHz y 7.5–20 kHz. Son niveles por banda, no una curva de balance tonal calibrada contra una referencia.
-- **Historial y alertas:** lecturas reales del motor DSP; no se inyectan valores sintéticos en la interfaz.
+- **Historial y alertas:** lecturas reales del motor DSP. Los interruptores de avisos se respetan y sus preferencias se guardan en el estado del plugin.
+- **HOLD:** congela la instantánea visual sin detener ni alterar el audio. Si se activa antes de que llegue señal, captura el primer frame válido.
+- **FREEZE:** conserva el último frame FFT válido hasta desactivarlo.
+- **RESET:** oculta inmediatamente las lecturas antiguas, incluso con el transporte detenido; el estado DSP mutable se reinicia en el siguiente callback de audio.
 
 ## Límites conocidos
 
@@ -22,8 +25,9 @@ Plugin VST3 de medición y análisis para mastering. **Estado: motor DSP en tiem
 - La entrada/salida declarada es estéreo. Mono y configuraciones multicanal no están soportados todavía.
 - True Peak 4x, LUFS, LRA, FFT, bandas y PSR están implementados, pero **no se declaran conformes ni certificados** hasta validarlos contra vectores de referencia EBU/ITU independientes.
 - Las bandas RMS no sustituyen una referencia tonal. La interfaz las identifica como niveles por bandas para no presentar una comparación inexistente.
+- La curva de referencia y los avisos tonales están desactivados hasta incorporar una curva de referencia real.
+- El aviso de riesgo mono se dispara por pérdida de suma mono superior a 6 dB; la correlación tiene su propio umbral configurable.
 - La ventana histórica de Integrated y LRA está limitada a 60 minutos.
-- Freeze conserva el último frame FFT válido hasta desactivarlo.
 - La compilación correcta no demuestra por sí sola precisión metrológica ni pass-through bit-identical.
 
 ## Vistas

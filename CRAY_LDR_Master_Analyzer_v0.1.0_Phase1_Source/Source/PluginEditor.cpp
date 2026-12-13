@@ -69,6 +69,7 @@ namespace CrayLdr
     void CrayLdrMasterAnalyzerEditor::syncAllComponents()
     {
         auto& state = processor.getSessionState();
+        constexpr float monoLossWarningDb = 6.0f; // Warn only on severe fold-down loss.
         AnalysisSnapshot snap;
         snap.sampleRate = processor.getSampleRate();
         const auto realtime = processor.getRealtimeMeterSnapshot();
@@ -116,7 +117,7 @@ namespace CrayLdr
             snap.stereo.widthPercent = realtime.widthPercent;
             snap.stereo.monoLossDb = realtime.monoLossDb;
             snap.stereo.monoCompatible = realtime.correlation >= state.getActiveTarget().minCorrelation
-                && realtime.monoLossDb <= 1.0f;
+                && realtime.monoLossDb <= monoLossWarningDb;
             snap.stereo.vectorPoints.clear();
             if (realtime.vectorPointsCount > 1)
             {
@@ -157,8 +158,8 @@ namespace CrayLdr
                 snap.alerts.push_back({ "TRUE_PEAK", "TRUE PEAK", "Se ha superado el límite de dBTP configurado.", AlertSeverity::Error });
             if (alertSettings.warnCorrelationIssues && realtime.correlation < target.minCorrelation)
                 snap.alerts.push_back({ "CORRELATION", "CORRELACIÓN", "La correlación está por debajo del mínimo configurado.", AlertSeverity::Warning });
-            if (alertSettings.warnMonoRisk && realtime.monoLossDb > 1.0f)
-                snap.alerts.push_back({ "MONO_LOSS", "RIESGO MONO", "La suma mono pierde más de 1 dB respecto al nivel estéreo.", AlertSeverity::Warning });
+            if (alertSettings.warnMonoRisk && realtime.monoLossDb > monoLossWarningDb)
+                snap.alerts.push_back({ "MONO_LOSS", "RIESGO MONO", "La suma mono pierde más de 6 dB respecto al nivel estéreo.", AlertSeverity::Warning });
             if (alertSettings.warnLoudnessOutOfRange && realtime.loudness.hasShortTerm
                 && std::abs(realtime.loudness.shortTermLufs - target.targetLufs) > target.lufsToleranceLu)
                 snap.alerts.push_back({ "LOUDNESS", "LOUDNESS", "El Short-Term está fuera de la tolerancia configurada.", AlertSeverity::Warning });

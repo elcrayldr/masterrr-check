@@ -15,14 +15,17 @@ This status separates live-connected measurements from independent standards val
 - PSR from maximum True Peak over the trailing 3-second window minus Short-Term LUFS from the corresponding 3-second interval. This is not PLR (True Peak minus Integrated LUFS).
 - Real-time 4096-point Hann FFT, 1024-sample hop and 128 logarithmically spaced bands. L/R and Mid/Side data are exposed to the UI.
 - Four measured RMS bands: 20–120 Hz, 120 Hz–2 kHz, 2–7.5 kHz and 7.5–20 kHz, plus per-band Side-energy ratio.
-- The UI consumes fresh live snapshots; the DemoDataGenerator is no longer compiled into the plugin. No synthetic measurements are exposed.
+- The UI consumes fresh live snapshots. The synthetic data generator and DEMO badge/state have been removed.
+- HOLD freezes the displayed snapshot without stopping or altering the audio pass-through. If enabled before signal arrives, it captures the first valid frame.
 - FFT Freeze captures the first valid frame after activation and holds it until released.
+- RESET hides stale UI readings immediately, including while transport is stopped; mutable DSP state is reset safely on the next audio callback.
+- Alert switches are respected and persisted. Mono-loss alert threshold is a conservative 6 dB; correlation has its own configurable threshold.
 
 ## Important limits
 
 - Audio path remains strict pass-through. The analyzer reads the input buffer and does not process program samples.
 - Stereo-only bus layout; mono and multichannel inputs are not supported.
-- The four RMS bands are not a calibrated tonal-balance curve. No genre/reference curve is currently applied; UI labels these as measured band levels.
+- The four RMS bands are not a calibrated tonal-balance curve. No genre/reference curve is currently applied; UI labels these as measured band levels. Reference controls and tonal alerts remain disabled until a real reference curve exists.
 - Integrated and LRA history buffers are currently limited to 60 minutes.
 - True Peak is an oversampled estimate, not yet validated against official EBU/ITU test vectors.
 - The LUFS implementation is BS.1770-oriented, not certified. Validate filter response, gating, block alignment and output against reference vectors at 44.1, 48, 88.2 and 96 kHz.
