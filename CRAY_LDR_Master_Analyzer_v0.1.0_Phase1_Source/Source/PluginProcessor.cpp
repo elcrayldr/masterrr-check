@@ -10,9 +10,9 @@ namespace CrayLdr
     {
     }
 
-    void CrayLdrMasterAnalyzerProcessor::prepareToPlay(double sampleRate, int)
+    void CrayLdrMasterAnalyzerProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     {
-        meterEngine.prepare(sampleRate);
+        meterEngine.prepare(sampleRate, samplesPerBlock);
     }
 
     void CrayLdrMasterAnalyzerProcessor::releaseResources()
