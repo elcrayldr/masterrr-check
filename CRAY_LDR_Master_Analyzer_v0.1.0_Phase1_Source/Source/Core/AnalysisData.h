@@ -60,7 +60,10 @@ namespace CrayLdr
         float psrDb           = 0.0f;    // Peak to Short-Term Loudness Ratio
         float peakToAvgDiffDb = 0.0f;
         bool  hasValidData    = false;
-        bool  hasLufsData     = false;
+        bool  hasLufsData     = false; // Any live LUFS value is available
+        bool  hasIntegratedLufsData = false;
+        bool  hasShortTermLufsData  = false;
+        bool  hasMomentaryLufsData  = false;
         bool  hasRmsData      = false;
     };
 
