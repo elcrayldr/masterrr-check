@@ -47,6 +47,9 @@ namespace CrayLdr
         int   clipEvents     = 0;
         AlertSeverity status = AlertSeverity::NoData;
         std::string note;
+        bool hasIntegratedLufs = false;
+        bool hasShortTermLufs = false;
+        bool hasTruePeak = false;
     };
 
     struct LoudnessMetrics

@@ -197,6 +197,7 @@ namespace CrayLdr
             snap.spectrum.liveDbSide.fill(-100.0f);
         }
 
+        snap.isSimulated = false; // No synthetic readings are exposed in the live analysis UI.
         headerBar.syncFromState(state, snap.isSimulated);
         loudnessPanel.setData(snap.loudness, state.getActiveTarget(), mode);
         peaksPanel.setData(snap.peaks, state.getActiveTarget(), mode);
@@ -215,7 +216,51 @@ namespace CrayLdr
         const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
         const double dt = juce::jlimit(0.005, 0.1, now - lastTickTime);
         lastTickTime = now;
-        processor.getDemoGenerator().advance(dt, processor.getSessionState());
+
+        historyAccumulator += dt;
+        if (historyAccumulator >= 1.0)
+        {
+            historyAccumulator -= 1.0;
+            const auto realtime = processor.getRealtimeMeterSnapshot();
+            if (realtime.hasData)
+            {
+                auto& state = processor.getSessionState();
+                const auto& target = state.getActiveTarget();
+                HistoryEntry entry;
+                entry.timestamp = juce::Time::getCurrentTime().formatted("%H:%M:%S").toStdString();
+                entry.hasIntegratedLufs = realtime.loudness.hasIntegrated;
+                entry.hasShortTermLufs = realtime.loudness.hasShortTerm;
+                entry.hasTruePeak = true;
+                entry.lufsIntegrated = realtime.loudness.hasIntegrated ? realtime.loudness.integratedLufs : -70.0f;
+                entry.lufsShortTerm = realtime.loudness.hasShortTerm ? realtime.loudness.shortTermLufs : -70.0f;
+                entry.samplePeakDb = juce::jmax(realtime.samplePeakLDb, realtime.samplePeakRDb);
+                entry.truePeakDb = juce::jmax(realtime.truePeakLDb, realtime.truePeakRDb);
+                entry.correlation = realtime.correlation;
+                entry.clipEvents = static_cast<int>(juce::jmin<std::uint64_t>(realtime.clipEvents, 2147483647u));
+
+                const bool peakOver = entry.truePeakDb >= target.truePeakLimitDb;
+                const bool loudnessOut = entry.hasShortTermLufs
+                    && std::abs(entry.lufsShortTerm - target.targetLufs) > target.lufsToleranceLu;
+                const bool phaseRisk = entry.correlation < target.minCorrelation;
+                if (entry.clipEvents > 0 || peakOver)
+                {
+                    entry.status = AlertSeverity::Error;
+                    entry.note = entry.clipEvents > 0 ? "CLIPPING" : "TRUE PEAK";
+                }
+                else if (loudnessOut || phaseRisk)
+                {
+                    entry.status = AlertSeverity::Warning;
+                    entry.note = loudnessOut ? "LOUDNESS FUERA DE RANGO" : "RIESGO DE FASE";
+                }
+                else
+                {
+                    entry.status = AlertSeverity::Ok;
+                    entry.note = "OK";
+                }
+                state.pushHistoryEntry(entry);
+            }
+        }
+
         syncAllComponents();
     }
 
@@ -239,13 +284,33 @@ namespace CrayLdr
             CrayLookAndFeel::drawPanelTitle(g, inner.removeFromTop(18), "HISTORIAL DE LECTURAS");
             g.setFont(CrayLookAndFeel::makeFont(10.0f, false, true));
             g.setColour(Palette::textSecondary);
-            const auto realtime = processor.getRealtimeMeterSnapshot();
-            const auto loudness = realtime.loudness;
-            g.drawText("LUFS I: " + (loudness.hasIntegrated ? juce::String(loudness.integratedLufs, 1) : juce::String("--.-"))
-                       + "  |  TP MAX: " + juce::String(juce::jmax(realtime.truePeakHoldLDb, realtime.truePeakHoldRDb), 1) + " dBTP"
-                       + "  |  CORR: " + juce::String(realtime.correlation, 2)
-                       + "  |  CLIPS: " + juce::String(static_cast<juce::int64>(realtime.clipEvents)),
-                       inner, juce::Justification::centredLeft);
+            const auto& history = processor.getSessionState().getHistory();
+            if (history.empty())
+            {
+                g.drawText("SIN REGISTROS DE AUDIO", inner, juce::Justification::centredLeft);
+            }
+            else
+            {
+                const int rows = juce::jmin(3, static_cast<int>(history.size()));
+                const int rowHeight = juce::jmax(12, inner.getHeight() / rows);
+                for (int i = 0; i < rows; ++i)
+                {
+                    const auto& entry = history[static_cast<std::size_t>(i)];
+                    const juce::String integrated = entry.hasIntegratedLufs
+                        ? juce::String(entry.lufsIntegrated, 1) : juce::String("--.-");
+                    const juce::String shortTerm = entry.hasShortTermLufs
+                        ? juce::String(entry.lufsShortTerm, 1) : juce::String("--.-");
+                    const juce::String line = juce::String(entry.timestamp)
+                        + "  I " + integrated + "  S " + shortTerm
+                        + "  TP " + juce::String(entry.truePeakDb, 1)
+                        + "  CORR " + juce::String(entry.correlation, 2)
+                        + "  CLIP " + juce::String(entry.clipEvents)
+                        + "  " + juce::String(entry.note);
+                    g.setColour(entry.status == AlertSeverity::Error ? Palette::warnRed
+                               : (entry.status == AlertSeverity::Warning ? Palette::amber : Palette::textSecondary));
+                    g.drawText(line, inner.removeFromTop(rowHeight), juce::Justification::centredLeft, true);
+                }
+            }
         }
     }
 
@@ -279,7 +344,7 @@ namespace CrayLdr
             area.removeFromBottom(gap);
             if (processor.getSessionState().isHistoryOpen())
             {
-                historyDrawerBounds = area.removeFromBottom(58);
+                historyDrawerBounds = area.removeFromBottom(80);
                 area.removeFromBottom(gap);
             }
             else historyDrawerBounds = {};
@@ -304,7 +369,7 @@ namespace CrayLdr
             area.removeFromTop(gap);
             if (processor.getSessionState().isHistoryOpen())
             {
-                historyDrawerBounds = area.removeFromTop(58);
+                historyDrawerBounds = area.removeFromTop(80);
                 area.removeFromTop(gap);
             }
             else historyDrawerBounds = {};
