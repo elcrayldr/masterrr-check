@@ -1,0 +1,238 @@
+#include "PluginEditor.h"
+
+namespace CrayLdr
+{
+    CrayLdrMasterAnalyzerEditor::CrayLdrMasterAnalyzerEditor(CrayLdrMasterAnalyzerProcessor& processorRef)
+        : AudioProcessorEditor(&processorRef),
+          processor(processorRef),
+          headerBar({
+              [this](ViewMode mode) { applyViewMode(mode, true); },
+              [this](int idx)       { processor.getSessionState().applyPreset(idx); syncAllComponents(); },
+              [this](int delta)     { processor.getSessionState().stepPreset(delta); syncAllComponents(); },
+              [this]                { auto& s = processor.getSessionState(); s.setHoldEnabled(!s.isHoldEnabled()); syncAllComponents(); },
+              [this]                { auto& s = processor.getSessionState(); s.setMonoCheckEnabled(!s.isMonoCheckEnabled()); syncAllComponents(); },
+              [this]                { auto& s = processor.getSessionState(); s.setReferenceVisible(!s.isReferenceVisible()); syncAllComponents(); },
+              [this]                { auto& s = processor.getSessionState(); s.setSettingsOpen(!s.isSettingsOpen()); syncAllComponents(); },
+              [this]                { processor.resetAnalysis(); syncAllComponents(); }
+          }),
+          spectrumPanel({
+              [this](SpectrumMode m) { processor.getSessionState().setSpectrumMode(m); syncAllComponents(); },
+              [this]                 { auto& s = processor.getSessionState(); s.setSpectrumFrozen(!s.isSpectrumFrozen()); syncAllComponents(); }
+          }),
+          alertsBar({
+              [this] { auto& s = processor.getSessionState(); s.setHistoryOpen(!s.isHistoryOpen()); resized(); repaint(); syncAllComponents(); }
+          }),
+          settingsOverlay({
+              [this] { syncAllComponents(); },
+              [this] { processor.getSessionState().setSettingsOpen(false); syncAllComponents(); }
+          })
+    {
+        setLookAndFeel(&lookAndFeel);
+
+        addAndMakeVisible(headerBar);
+        addAndMakeVisible(loudnessPanel);
+        addAndMakeVisible(peaksPanel);
+        addAndMakeVisible(stereoPanel);
+        addAndMakeVisible(tonalPanel);
+        addAndMakeVisible(spectrumPanel);
+        addAndMakeVisible(alertsBar);
+        addChildComponent(settingsOverlay);
+
+        setResizable(true, true);
+        setResizeLimits(960, 220, 2200, 1280);
+
+        lastTickTime = juce::Time::getMillisecondCounterHiRes() * 0.001;
+        processor.getDemoGenerator().advance(0.05, processor.getSessionState());
+
+        applyViewMode(processor.getSessionState().getViewMode(), true);
+        startTimerHz(30);
+    }
+
+    CrayLdrMasterAnalyzerEditor::~CrayLdrMasterAnalyzerEditor()
+    {
+        stopTimer();
+        setLookAndFeel(nullptr);
+    }
+
+    void CrayLdrMasterAnalyzerEditor::applyViewMode(ViewMode mode, bool resizeWindow)
+    {
+        processor.getSessionState().setViewMode(mode);
+
+        if (resizeWindow)
+        {
+            switch (mode)
+            {
+                case ViewMode::Minimal:
+                    setResizeLimits(980, 210, 2200, 360);
+                    setSize(1400, 240);
+                    break;
+                case ViewMode::Standard:
+                    setResizeLimits(1040, 360, 2200, 720);
+                    setSize(1440, 460);
+                    break;
+                case ViewMode::Precision:
+                    setResizeLimits(1080, 620, 2200, 1280);
+                    setSize(1600, 900);
+                    break;
+            }
+        }
+
+        spectrumPanel.setVisible(mode == ViewMode::Precision);
+        resized();
+        syncAllComponents();
+    }
+
+    void CrayLdrMasterAnalyzerEditor::syncAllComponents()
+    {
+        auto& state = processor.getSessionState();
+        const auto& snap = processor.getLatestSnapshot();
+        const auto mode = state.getViewMode();
+
+        headerBar.syncFromState(state, snap.isSimulated);
+        loudnessPanel.setData(snap.loudness, state.getActiveTarget(), mode);
+        peaksPanel.setData(snap.peaks, state.getActiveTarget(), mode);
+        stereoPanel.setData(snap.stereo, state.isMonoCheckEnabled(), mode);
+        tonalPanel.setData(snap.tonal, mode);
+        spectrumPanel.setData(snap.spectrum, state.getSpectrumMode(), state.isReferenceVisible(), state.isSpectrumFrozen());
+        alertsBar.setData(snap.alerts, state.isHistoryOpen());
+
+        settingsOverlay.setVisible(state.isSettingsOpen());
+        settingsOverlay.syncFromState(state, &state);
+        if (state.isSettingsOpen())
+            settingsOverlay.toFront(true);
+    }
+
+    void CrayLdrMasterAnalyzerEditor::timerCallback()
+    {
+        const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
+        const double dt = juce::jlimit(0.005, 0.1, now - lastTickTime);
+        lastTickTime = now;
+
+        processor.getDemoGenerator().advance(dt, processor.getSessionState());
+        syncAllComponents();
+    }
+
+    void CrayLdrMasterAnalyzerEditor::paint(juce::Graphics& g)
+    {
+        g.fillAll(Palette::bgGeneral);
+
+        const auto mode = processor.getSessionState().getViewMode();
+        if (mode == ViewMode::Minimal)
+        {
+            // Unified container frame around the 4 minimal sections with subtle vertical hairlines
+            auto strip = loudnessPanel.getBounds().getUnion(tonalPanel.getBounds()).toFloat();
+            CrayLookAndFeel::drawPanelCard(g, strip, true, 6.0f);
+
+            g.setColour(Palette::separator);
+            g.fillRect(peaksPanel.getX(), static_cast<int>(strip.getY() + 12), 1, static_cast<int>(strip.getHeight() - 24));
+            g.fillRect(stereoPanel.getX(), static_cast<int>(strip.getY() + 12), 1, static_cast<int>(strip.getHeight() - 24));
+            g.fillRect(tonalPanel.getX(), static_cast<int>(strip.getY() + 12), 1, static_cast<int>(strip.getHeight() - 24));
+        }
+
+        if (processor.getSessionState().isHistoryOpen() && !historyDrawerBounds.isEmpty())
+        {
+            CrayLookAndFeel::drawPanelCard(g, historyDrawerBounds.toFloat(), false, 6.0f);
+            auto inner = historyDrawerBounds.reduced(14, 10);
+            CrayLookAndFeel::drawPanelTitle(g, inner.removeFromTop(18), "HISTORIAL DE LECTURAS (DEMO)");
+            g.setFont(CrayLookAndFeel::makeFont(10.0f, false, true));
+            g.setColour(Palette::textSecondary);
+            const auto& snap = processor.getLatestSnapshot();
+            g.drawText("LUFS I: " + juce::String(snap.loudness.integratedLufs, 1)
+                       + "  |  TP MAX: " + juce::String(snap.peaks.truePeakHoldMax, 1) + " dBTP"
+                       + "  |  CORR: " + juce::String(snap.stereo.correlation, 2)
+                       + "  |  CLIPS: " + juce::String(snap.peaks.clipCount),
+                       inner, juce::Justification::centredLeft);
+        }
+    }
+
+    void CrayLdrMasterAnalyzerEditor::resized()
+    {
+        auto area = getLocalBounds().reduced(10);
+        const int gap = 8;
+        const auto mode = processor.getSessionState().getViewMode();
+
+        headerBar.setBounds(area.removeFromTop(44));
+        area.removeFromTop(gap);
+
+        if (mode == ViewMode::Minimal)
+        {
+            auto alertsArea = area.removeFromBottom(32);
+            area.removeFromBottom(gap);
+
+            const int w = area.getWidth();
+            const int w1 = static_cast<int>(w * 0.27f);
+            const int w2 = static_cast<int>(w * 0.24f);
+            const int w3 = static_cast<int>(w * 0.24f);
+            const int w4 = w - w1 - w2 - w3;
+
+            loudnessPanel.setBounds(area.removeFromLeft(w1));
+            peaksPanel.setBounds(area.removeFromLeft(w2));
+            stereoPanel.setBounds(area.removeFromLeft(w3));
+            tonalPanel.setBounds(area.removeFromLeft(w4));
+            alertsBar.setBounds(alertsArea);
+            historyDrawerBounds = {};
+        }
+        else if (mode == ViewMode::Standard)
+        {
+            auto alertsArea = area.removeFromBottom(36);
+            area.removeFromBottom(gap);
+
+            if (processor.getSessionState().isHistoryOpen())
+            {
+                historyDrawerBounds = area.removeFromBottom(58);
+                area.removeFromBottom(gap);
+            }
+            else
+            {
+                historyDrawerBounds = {};
+            }
+
+            const int totalW = area.getWidth() - gap * 3;
+            const int w1 = static_cast<int>(totalW * 0.23f);
+            const int w2 = static_cast<int>(totalW * 0.21f);
+            const int w3 = static_cast<int>(totalW * 0.26f);
+            const int w4 = totalW - w1 - w2 - w3;
+
+            loudnessPanel.setBounds(area.removeFromLeft(w1)); area.removeFromLeft(gap);
+            peaksPanel.setBounds(area.removeFromLeft(w2));    area.removeFromLeft(gap);
+            stereoPanel.setBounds(area.removeFromLeft(w3));   area.removeFromLeft(gap);
+            tonalPanel.setBounds(area.removeFromLeft(w4));
+            alertsBar.setBounds(alertsArea);
+        }
+        else // Precision
+        {
+            const int topRowH = juce::jlimit(250, 340, static_cast<int>(area.getHeight() * 0.37f));
+            auto topRow = area.removeFromTop(topRowH);
+            area.removeFromTop(gap);
+
+            auto alertsArea = area.removeFromTop(36);
+            area.removeFromTop(gap);
+
+            if (processor.getSessionState().isHistoryOpen())
+            {
+                historyDrawerBounds = area.removeFromTop(58);
+                area.removeFromTop(gap);
+            }
+            else
+            {
+                historyDrawerBounds = {};
+            }
+
+            const int totalW = topRow.getWidth() - gap * 3;
+            const int w1 = static_cast<int>(totalW * 0.23f);
+            const int w2 = static_cast<int>(totalW * 0.21f);
+            const int w3 = static_cast<int>(totalW * 0.26f);
+            const int w4 = totalW - w1 - w2 - w3;
+
+            loudnessPanel.setBounds(topRow.removeFromLeft(w1)); topRow.removeFromLeft(gap);
+            peaksPanel.setBounds(topRow.removeFromLeft(w2));    topRow.removeFromLeft(gap);
+            stereoPanel.setBounds(topRow.removeFromLeft(w3));   topRow.removeFromLeft(gap);
+            tonalPanel.setBounds(topRow.removeFromLeft(w4));
+
+            alertsBar.setBounds(alertsArea);
+            spectrumPanel.setBounds(area);
+        }
+
+        settingsOverlay.setBounds(getLocalBounds());
+    }
+} // namespace CrayLdr
