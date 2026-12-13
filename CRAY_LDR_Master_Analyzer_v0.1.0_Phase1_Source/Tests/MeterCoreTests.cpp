@@ -122,6 +122,13 @@ int main()
     passed &= check(snapshot.truePeakLDb > snapshot.samplePeakLDb + 0.15f,
                     "4x True Peak detects an inter-sample peak above Sample Peak");
 
+    // Reset must clear the UI-facing snapshot even when no further audio callback arrives.
+    engine.reset();
+    snapshot = engine.readSnapshot();
+    passed &= check(!snapshot.hasData && !snapshot.hasSpectrumData
+                    && !snapshot.loudness.hasIntegrated && snapshot.samplePeakLDb <= -99.0f,
+                    "reset hides stale readings immediately while transport is stopped");
+
     if (!passed)
     {
         std::cerr << "DSP smoke tests FAILED" << std::endl;

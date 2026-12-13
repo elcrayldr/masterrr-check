@@ -386,6 +386,10 @@ namespace CrayLdr
     RealtimeMeterSnapshot RealtimeMeterEngine::readSnapshot() const noexcept
     {
         RealtimeMeterSnapshot s;
+        // A reset may be requested while the host transport is stopped. Hide stale
+        // readings immediately; mutable DSP state is still reset safely on the next audio block.
+        if (resetRequested.load(std::memory_order_acquire))
+            return s;
         s.samplePeakLDb = toDb(peakL.load(std::memory_order_relaxed));
         s.samplePeakRDb = toDb(peakR.load(std::memory_order_relaxed));
         s.peakHoldLDb = toDb(peakHoldL.load(std::memory_order_relaxed));
