@@ -155,7 +155,8 @@ namespace CrayLdr
         s.monoLossDb = monoLossDb.load(std::memory_order_relaxed);
         s.clipEvents = clipEvents.load(std::memory_order_relaxed);
         s.samplesProcessed = samplesProcessed.load(std::memory_order_relaxed);
-        s.hasData = hasData.load(std::memory_order_acquire);\n        s.loudness = loudnessMeter.readSnapshot();
+        s.hasData = hasData.load(std::memory_order_acquire);
+        s.loudness = loudnessMeter.readSnapshot();
         return s;
     }
 }
