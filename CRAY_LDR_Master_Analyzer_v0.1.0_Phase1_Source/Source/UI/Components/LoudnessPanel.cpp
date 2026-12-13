@@ -5,7 +5,7 @@ namespace CrayLdr
 {
     LoudnessPanel::LoudnessPanel()
     {
-        setTooltip("Medicion de Loudness (LUFS I / S / M), LRA, PSR, Crest Factor y RMS.");
+
     }
 
     void LoudnessPanel::setData(const LoudnessMetrics& m, const TargetProfile& target, ViewMode mode)
