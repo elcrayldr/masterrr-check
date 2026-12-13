@@ -100,11 +100,10 @@ int main()
     passed &= check(snapshot.loudness.loudnessRangeLu > 1.0f, "LRA responds to programme dynamics");
     passed &= check(snapshot.hasTruePeakShortTermData, "three-second True Peak history becomes available");
     const float psr = snapshot.truePeakShortTermMaxDb - snapshot.loudness.shortTermLufs;
-    std::cout << "PSR DEBUG: TP3s=" << snapshot.truePeakShortTermMaxDb
-              << " dBTP, ST3s=" << snapshot.loudness.shortTermLufs
-              << " LUFS, PSR=" << psr << " dB" << std::endl;
-    passed &= check(psr > 2.0f && psr < 4.5f,
-                    "PSR uses aligned peak and loudness from the same three-second window");
+    // BS.1770 sums the energy of both channels. A dual-mono sine therefore has
+    // a PSR near 0.69 dB (not the 3.01 dB sample-peak/RMS crest factor).
+    passed &= check(psr > 0.2f && psr < 1.5f,
+                    "dual-mono PSR matches summed-channel loudness in the aligned three-second window");
 
     // Inter-sample peak test: a 20 kHz tone sampled 15 degrees off its positive peak.
     engine.reset();
