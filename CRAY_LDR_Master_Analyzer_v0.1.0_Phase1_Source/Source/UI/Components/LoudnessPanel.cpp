@@ -27,7 +27,7 @@ namespace CrayLdr
         const float shortDiff = metrics.shortTermLufs - activeTarget.targetLufs;
         juce::Colour lufsColour = Palette::textMuted;
         juce::String stateText = "SIN DATOS";
-        if (metrics.hasValidData || metrics.hasLufsData)
+        if (metrics.hasValidData || metrics.hasShortTermLufsData)
         {
             if (std::abs(shortDiff) <= activeTarget.lufsToleranceLu)
             {
@@ -56,7 +56,7 @@ namespace CrayLdr
             auto left = row.removeFromLeft(row.getWidth() * 0.56f);
             g.setFont(CrayLookAndFeel::makeFont(34.0f, true, true));
             g.setColour(lufsColour);
-            g.drawText((metrics.hasValidData || metrics.hasLufsData) ? juce::String(metrics.shortTermLufs, 1) : "--.-",
+            g.drawText((metrics.hasValidData || metrics.hasShortTermLufsData) ? juce::String(metrics.shortTermLufs, 1) : "--.-",
                        left.removeFromTop(38), juce::Justification::centredLeft);
             g.setFont(CrayLookAndFeel::makeFont(9.5f, false));
             g.setColour(Palette::textSecondary);
@@ -64,7 +64,7 @@ namespace CrayLdr
 
             g.setFont(CrayLookAndFeel::makeFont(22.0f, true, true));
             g.setColour(Palette::textPrimary);
-            g.drawText((metrics.hasValidData || metrics.hasLufsData) ? juce::String(metrics.integratedLufs, 1) : "--.-",
+            g.drawText((metrics.hasValidData || metrics.hasIntegratedLufsData) ? juce::String(metrics.integratedLufs, 1) : "--.-",
                        row.removeFromTop(28), juce::Justification::centredRight);
             g.setFont(CrayLookAndFeel::makeFont(9.5f, false));
             g.setColour(Palette::textSecondary);
@@ -80,7 +80,7 @@ namespace CrayLdr
         auto topRow = area.removeFromTop(52);
         g.setFont(CrayLookAndFeel::makeFont(40.0f, true, true));
         g.setColour(lufsColour);
-        const juce::String intStr = (metrics.hasValidData || metrics.hasLufsData) ? juce::String(metrics.integratedLufs, 1) : "--.-";
+        const juce::String intStr = (metrics.hasValidData || metrics.hasIntegratedLufsData) ? juce::String(metrics.integratedLufs, 1) : "--.-";
         g.drawText(intStr, topRow.removeFromLeft(138), juce::Justification::centredLeft);
 
         auto unitCol = topRow.reduced(2, 6);
@@ -95,7 +95,7 @@ namespace CrayLdr
         auto secRow = area.removeFromTop(24);
         g.setFont(CrayLookAndFeel::makeFont(15.0f, true, true));
         g.setColour(Palette::textPrimary);
-        g.drawText((metrics.hasValidData || metrics.hasLufsData) ? juce::String(metrics.shortTermLufs, 1) : "--.-",
+        g.drawText((metrics.hasValidData || metrics.hasShortTermLufsData) ? juce::String(metrics.shortTermLufs, 1) : "--.-",
                    secRow.removeFromLeft(58), juce::Justification::centredLeft);
         g.setFont(CrayLookAndFeel::makeFont(9.5f, true));
         g.setColour(Palette::textSecondary);
@@ -103,7 +103,7 @@ namespace CrayLdr
 
         g.setFont(CrayLookAndFeel::makeFont(15.0f, true, true));
         g.setColour(Palette::textPrimary);
-        g.drawText((metrics.hasValidData || metrics.hasLufsData) ? juce::String(metrics.momentaryLufs, 1) : "--.-",
+        g.drawText((metrics.hasValidData || metrics.hasMomentaryLufsData) ? juce::String(metrics.momentaryLufs, 1) : "--.-",
                    secRow.removeFromLeft(58), juce::Justification::centredLeft);
         g.setFont(CrayLookAndFeel::makeFont(9.5f, true));
         g.setColour(Palette::textSecondary);
@@ -162,7 +162,7 @@ namespace CrayLdr
         g.setColour(Palette::brandRed);
         g.drawRect(tLeft, barY - 2.0f, std::max(4.0f, tRight - tLeft), 10.0f, 1.0f);
 
-        if (metrics.hasValidData || metrics.hasLufsData)
+        if (metrics.hasValidData || metrics.hasIntegratedLufsData)
         {
             const float markerX = mapLufs(metrics.integratedLufs);
             g.setColour(lufsColour);
