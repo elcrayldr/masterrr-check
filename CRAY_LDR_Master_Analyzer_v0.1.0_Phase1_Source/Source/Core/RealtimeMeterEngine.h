@@ -2,6 +2,7 @@
 
 #include <JuceHeader.h>
 #include <atomic>
+#include <array>
 #include <cstdint>
 #include "LoudnessMeter.h"
 
@@ -30,6 +31,10 @@ namespace CrayLdr
         std::uint64_t clipEvents = 0;
         std::uint64_t samplesProcessed = 0;
         bool hasData = false;
+        std::array<float, 128> spectrumLrDb {};
+        std::array<float, 128> spectrumMidDb {};
+        std::array<float, 128> spectrumSideDb {};
+        bool hasSpectrumData = false;
     };
 
     class RealtimeMeterEngine final
@@ -44,6 +49,8 @@ namespace CrayLdr
         static float toDb(float linear) noexcept;
         static void storePeak(std::atomic<float>& destination, float value) noexcept;
         void resetState() noexcept;
+        void prepareSpectrum() noexcept;
+        void processSpectrum(const float* left, const float* right, int numSamples) noexcept;
 
         std::atomic<float> peakL { 0.0f }, peakR { 0.0f }; // current block peaks
         std::atomic<float> peakHoldL { 0.0f }, peakHoldR { 0.0f };
@@ -61,6 +68,26 @@ namespace CrayLdr
         std::atomic<bool> resetRequested { false };
         LoudnessMeter loudnessMeter;
         double sampleRate = 48000.0;
+
+        static constexpr int spectrumFftOrder = 12;
+        static constexpr int spectrumFftSize = 1 << spectrumFftOrder;
+        static constexpr int spectrumHopSize = 1024;
+        static constexpr int spectrumBinCount = 128;
+        juce::dsp::FFT spectrumFft { spectrumFftOrder };
+        std::array<float, spectrumFftSize> spectrumMidRing {};
+        std::array<float, spectrumFftSize> spectrumSideRing {};
+        std::array<float, spectrumFftSize> spectrumWindow {};
+        std::array<float, spectrumFftSize * 2> spectrumMidFftData {};
+        std::array<float, spectrumFftSize * 2> spectrumSideFftData {};
+        std::array<float, spectrumBinCount + 1> spectrumEdgesHz {};
+        std::array<std::atomic<float>, spectrumBinCount> spectrumLrDb {};
+        std::array<std::atomic<float>, spectrumBinCount> spectrumMidDb {};
+        std::array<std::atomic<float>, spectrumBinCount> spectrumSideDb {};
+        std::size_t spectrumWriteIndex = 0;
+        int spectrumSamplesSinceUpdate = 0;
+        int spectrumSamplesAccumulated = 0;
+        float spectrumWindowSum = 1.0f;
+        std::atomic<bool> hasSpectrumData { false };
         bool wasClippingL = false;
         bool wasClippingR = false;
     };
