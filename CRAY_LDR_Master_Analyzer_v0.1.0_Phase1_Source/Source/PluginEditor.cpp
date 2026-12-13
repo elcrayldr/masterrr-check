@@ -115,7 +115,8 @@ namespace CrayLdr
             snap.stereo.balanceDb = realtime.balanceDb;
             snap.stereo.widthPercent = realtime.widthPercent;
             snap.stereo.monoLossDb = realtime.monoLossDb;
-            snap.stereo.monoCompatible = realtime.correlation >= 0.0f;
+            snap.stereo.monoCompatible = realtime.correlation >= state.getActiveTarget().minCorrelation
+                && realtime.monoLossDb <= 1.0f;
             snap.stereo.vectorPoints.clear();
             if (realtime.vectorPointsCount > 1)
             {
@@ -146,17 +147,20 @@ namespace CrayLdr
             snap.spectrum.liveDbSide = realtime.spectrumSideDb;
             snap.spectrum.hasValidData = realtime.hasSpectrumData;
 
-            // Build alerts exclusively from live measurements; never inherit demo alerts.
+            // Build alerts from live measurements and respect the user's alert switches.
+            const auto& target = state.getActiveTarget();
+            const auto& alertSettings = state.getAlertSettings();
             const float truePeakMax = juce::jmax(realtime.truePeakLDb, realtime.truePeakRDb);
-            if (realtime.clipEvents > 0)
+            if (alertSettings.warnClipping && realtime.clipEvents > 0)
                 snap.alerts.push_back({ "CLIP", "CLIPPING", "Se han detectado muestras por encima de -0.01 dBFS.", AlertSeverity::Error });
-            if (truePeakMax >= state.getActiveTarget().truePeakLimitDb)
+            if (alertSettings.warnTruePeakExceeded && truePeakMax >= target.truePeakLimitDb)
                 snap.alerts.push_back({ "TRUE_PEAK", "TRUE PEAK", "Se ha superado el límite de dBTP configurado.", AlertSeverity::Error });
-            if (realtime.correlation < state.getActiveTarget().minCorrelation)
-                snap.alerts.push_back({ "CORRELATION", "CORRELACIÓN", "La correlación negativa indica riesgo de cancelación mono.", AlertSeverity::Warning });
-            if (realtime.loudness.hasShortTerm
-                && std::abs(realtime.loudness.shortTermLufs - state.getActiveTarget().targetLufs)
-                    > state.getActiveTarget().lufsToleranceLu)
+            if (alertSettings.warnCorrelationIssues && realtime.correlation < target.minCorrelation)
+                snap.alerts.push_back({ "CORRELATION", "CORRELACIÓN", "La correlación está por debajo del mínimo configurado.", AlertSeverity::Warning });
+            if (alertSettings.warnMonoRisk && realtime.monoLossDb > 1.0f)
+                snap.alerts.push_back({ "MONO_LOSS", "RIESGO MONO", "La suma mono pierde más de 1 dB respecto al nivel estéreo.", AlertSeverity::Warning });
+            if (alertSettings.warnLoudnessOutOfRange && realtime.loudness.hasShortTerm
+                && std::abs(realtime.loudness.shortTermLufs - target.targetLufs) > target.lufsToleranceLu)
                 snap.alerts.push_back({ "LOUDNESS", "LOUDNESS", "El Short-Term está fuera de la tolerancia configurada.", AlertSeverity::Warning });
         }
 
@@ -198,6 +202,24 @@ namespace CrayLdr
         }
 
         snap.isSimulated = false; // No synthetic readings are exposed in the live analysis UI.
+
+        // HOLD freezes the displayed measurement snapshot, not the audio pass-through.
+        // If HOLD is enabled before playback, capture the first valid live frame.
+        if (state.isHoldEnabled())
+        {
+            if (!hasHeldSnapshot && realtime.hasData)
+            {
+                heldSnapshot = snap;
+                hasHeldSnapshot = true;
+            }
+            if (hasHeldSnapshot)
+                snap = heldSnapshot;
+        }
+        else
+        {
+            hasHeldSnapshot = false;
+        }
+
         headerBar.syncFromState(state, snap.isSimulated);
         loudnessPanel.setData(snap.loudness, state.getActiveTarget(), mode);
         peaksPanel.setData(snap.peaks, state.getActiveTarget(), mode);

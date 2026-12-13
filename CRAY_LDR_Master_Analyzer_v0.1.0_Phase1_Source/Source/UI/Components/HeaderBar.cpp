@@ -26,7 +26,7 @@ namespace CrayLdr
 
         configureViewTab(minimalBtn,   "MINIMAL",   "Vista panoramica compacta de supervision rapida", ViewMode::Minimal);
         configureViewTab(standardBtn,  "ESTANDAR",  "Vista equilibrada de cuatro paneles principales", ViewMode::Standard);
-        configureViewTab(precisionBtn, "PRECISION", "Vista completa con espectro FFT y referencias", ViewMode::Precision);
+        configureViewTab(precisionBtn, "PRECISION", "Vista completa con espectro FFT, modos L/R y M/S y Freeze", ViewMode::Precision);
 
         holdBtn.setClickingTogglesState(true);
         holdBtn.setTooltip("Congela las lecturas numericas y medidores");
@@ -39,8 +39,8 @@ namespace CrayLdr
         addAndMakeVisible(monoBtn);
 
         refBtn.setClickingTogglesState(true);
-        refBtn.setTooltip("Muestra u oculta la curva de referencia en el espectro");
-        refBtn.onClick = [this] { if (callbacks.onReferenceToggled) callbacks.onReferenceToggled(); };
+        refBtn.setEnabled(false);
+        refBtn.setTooltip("No disponible: todavía no hay una curva de referencia cargada.");
         addAndMakeVisible(refBtn);
 
         settingsBtn.setTooltip("Configuracion de objetivos, tolerancias y avisos");
@@ -79,7 +79,7 @@ namespace CrayLdr
 
         holdBtn.setToggleState(state.isHoldEnabled(), juce::dontSendNotification);
         monoBtn.setToggleState(state.isMonoCheckEnabled(), juce::dontSendNotification);
-        refBtn.setToggleState(state.isReferenceVisible(), juce::dontSendNotification);
+        refBtn.setToggleState(false, juce::dontSendNotification);
         settingsBtn.setToggleState(state.isSettingsOpen(), juce::dontSendNotification);
         repaint();
     }
