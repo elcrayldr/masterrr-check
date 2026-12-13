@@ -5,7 +5,7 @@ namespace CrayLdr
 {
     StereoPanel::StereoPanel()
     {
-        setTooltip("Vectorscopio L/R, correlacion (-1 a +1), anchura estereo y compatibilidad mono.");
+
     }
 
     void StereoPanel::setData(const StereoMetrics& m, bool monoCheckActive, ViewMode mode)

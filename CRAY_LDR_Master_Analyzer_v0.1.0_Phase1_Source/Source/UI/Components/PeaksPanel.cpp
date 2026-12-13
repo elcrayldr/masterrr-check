@@ -5,7 +5,7 @@ namespace CrayLdr
 {
     PeaksPanel::PeaksPanel()
     {
-        setTooltip("Medicion independiente de Sample Peak (dBFS), True Peak (dBTP), Peak Hold y clipping.");
+
     }
 
     void PeaksPanel::setData(const PeakMetrics& m, const TargetProfile& target, ViewMode mode)

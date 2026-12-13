@@ -5,7 +5,7 @@ namespace CrayLdr
 {
     TonalBalancePanel::TonalBalancePanel()
     {
-        setTooltip("Balance tonal de 4 bandas (Graves, Medios, M. Altos, Brillo) frente al rango de referencia.");
+
     }
 
     void TonalBalancePanel::setData(const TonalBalanceMetrics& m, ViewMode mode)
@@ -39,7 +39,7 @@ namespace CrayLdr
             auto banner = area.removeFromBottom(24).toFloat();
             area.removeFromBottom(8);
 
-            const bool hasWarn = metrics.diagnosticBanner.startsWith("REVISAR") || metrics.diagnosticBanner.startsWith("CHECK");
+            const bool hasWarn = metrics.diagnosticBanner.rfind("REVISAR", 0) == 0 || metrics.diagnosticBanner.rfind("CHECK", 0) == 0;
             g.setColour(Palette::surfaceInner);
             g.fillRoundedRectangle(banner, 4.0f);
             g.setColour(hasWarn ? Palette::borderAccent : Palette::border);
