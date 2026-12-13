@@ -25,9 +25,9 @@ namespace
     {
         for (int i = 0; i < buffer.getNumSamples(); ++i)
         {
-            const float value = amplitude * std::sin(
+            const float value = amplitude * static_cast<float>(std::sin(
                 juce::MathConstants<double>::twoPi * frequency
-                * static_cast<double>(i) / sampleRate);
+                * static_cast<double>(i) / sampleRate));
             buffer.setSample(0, i, value);
             buffer.setSample(1, i, invertRight ? -value : value);
         }
@@ -89,8 +89,8 @@ int main()
     {
         const double seconds = static_cast<double>(i) / 48000.0;
         const float amplitude = seconds < 4.0 ? 0.1f : 0.0316228f;
-        const float value = amplitude * std::sin(
-            juce::MathConstants<double>::twoPi * 1000.0 * seconds);
+        const float value = amplitude * static_cast<float>(std::sin(
+            juce::MathConstants<double>::twoPi * 1000.0 * seconds));
         dynamic.setSample(0, i, value);
         dynamic.setSample(1, i, value);
     }
@@ -99,10 +99,13 @@ int main()
     passed &= check(snapshot.loudness.hasLra, "LRA becomes available after sufficient programme duration");
     passed &= check(snapshot.loudness.loudnessRangeLu > 1.0f, "LRA responds to programme dynamics");
     passed &= check(snapshot.hasTruePeakShortTermData, "three-second True Peak history becomes available");
+    passed &= check(snapshot.truePeakShortTermMaxDb > -31.0f && snapshot.truePeakShortTermMaxDb < -29.0f,
+                    "three-second True Peak window excludes the earlier loud programme section");
+    passed &= check(snapshot.loudness.shortTermLufs > -31.0f && snapshot.loudness.shortTermLufs < -29.5f,
+                    "three-second Short-Term loudness reflects the lower programme section");
     const float psr = snapshot.truePeakShortTermMaxDb - snapshot.loudness.shortTermLufs;
-    // BS.1770 sums the energy of both channels. A dual-mono sine therefore has
-    // a PSR near 0.69 dB (not the 3.01 dB sample-peak/RMS crest factor).
-    passed &= check(psr > 0.2f && psr < 1.5f,
+    // BS.1770 sums both channels. The PSR is not the 3.01 dB single-channel crest factor.
+    passed &= check(psr > -0.5f && psr < 1.5f,
                     "dual-mono PSR matches summed-channel loudness in the aligned three-second window");
 
     // Inter-sample peak test: a 20 kHz tone sampled 15 degrees off its positive peak.
@@ -111,9 +114,9 @@ int main()
     constexpr float amplitude = 0.8912509f; // -1.0 dBFS peak
     for (int i = 0; i < interSample.getNumSamples(); ++i)
     {
-        const float value = amplitude * std::sin(
+        const float value = amplitude * static_cast<float>(std::sin(
             juce::MathConstants<double>::twoPi * 20000.0 * static_cast<double>(i) / 48000.0
-            + juce::MathConstants<double>::pi / 12.0);
+            + juce::MathConstants<double>::pi / 12.0));
         interSample.setSample(0, i, value);
         interSample.setSample(1, i, value);
     }

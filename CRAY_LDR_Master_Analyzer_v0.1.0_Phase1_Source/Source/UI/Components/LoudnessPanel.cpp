@@ -53,7 +53,7 @@ namespace CrayLdr
             g.drawText("LOUDNESS", area.removeFromTop(16), juce::Justification::centredLeft);
 
             auto row = area.reduced(0, 2);
-            auto left = row.removeFromLeft(row.getWidth() * 0.56f);
+            auto left = row.removeFromLeft(static_cast<int>(row.getWidth() * 0.56f));
             g.setFont(CrayLookAndFeel::makeFont(34.0f, true, true));
             g.setColour(lufsColour);
             g.drawText((metrics.hasValidData || metrics.hasShortTermLufsData) ? juce::String(metrics.shortTermLufs, 1) : "--.-",

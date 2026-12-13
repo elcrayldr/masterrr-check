@@ -253,7 +253,8 @@ namespace CrayLdr
             auto chunkBlock = inputBlock.getSubBlock(0, chunk);
             auto oversampled = truePeakOversampler.processSamplesUp(chunkBlock);
             float chunkTruePeakL = 0.0f, chunkTruePeakR = 0.0f;
-            for (std::size_t sample = 0; sample < oversampled.getNumSamples(); ++sample)
+            const int oversampledSampleCount = static_cast<int>(oversampled.getNumSamples());
+            for (int sample = 0; sample < oversampledSampleCount; ++sample)
             {
                 chunkTruePeakL = juce::jmax(chunkTruePeakL, std::abs(oversampled.getSample(0, sample)));
                 chunkTruePeakR = juce::jmax(chunkTruePeakR, std::abs(oversampled.getSample(1, sample)));
