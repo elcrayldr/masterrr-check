@@ -2,6 +2,7 @@
 
 #include <JuceHeader.h>
 #include "Core/DemoDataGenerator.h"
+#include "Core/RealtimeMeterEngine.h"
 #include "Core/SessionState.h"
 
 namespace CrayLdr
@@ -43,10 +44,12 @@ namespace CrayLdr
         const AnalysisSnapshot& getLatestSnapshot() const noexcept { return demoGenerator.getSnapshot(); }
 
         void resetAnalysis();
+        RealtimeMeterSnapshot getRealtimeMeterSnapshot() const noexcept { return meterEngine.readSnapshot(); }
 
     private:
         SessionState sessionState;
         DemoDataGenerator demoGenerator;
+        RealtimeMeterEngine meterEngine;
 
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(CrayLdrMasterAnalyzerProcessor)
     };
