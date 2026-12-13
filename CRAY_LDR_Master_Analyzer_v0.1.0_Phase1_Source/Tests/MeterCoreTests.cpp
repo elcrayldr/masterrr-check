@@ -100,6 +100,9 @@ int main()
     passed &= check(snapshot.loudness.loudnessRangeLu > 1.0f, "LRA responds to programme dynamics");
     passed &= check(snapshot.hasTruePeakShortTermData, "three-second True Peak history becomes available");
     const float psr = snapshot.truePeakShortTermMaxDb - snapshot.loudness.shortTermLufs;
+    std::cout << "PSR DEBUG: TP3s=" << snapshot.truePeakShortTermMaxDb
+              << " dBTP, ST3s=" << snapshot.loudness.shortTermLufs
+              << " LUFS, PSR=" << psr << " dB" << std::endl;
     passed &= check(psr > 2.0f && psr < 4.5f,
                     "PSR uses aligned peak and loudness from the same three-second window");
 
