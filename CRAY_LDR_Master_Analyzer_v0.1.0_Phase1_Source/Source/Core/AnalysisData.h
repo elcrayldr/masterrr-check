@@ -81,6 +81,7 @@ namespace CrayLdr
         int   clipCount       = 0;
         bool  isClipping      = false;
         bool  hasValidData    = false;
+        bool  hasTruePeakData = false;
     };
 
     struct StereoPoint
@@ -99,6 +100,7 @@ namespace CrayLdr
         std::array<float, 4> bandStereo = { 0.0f, 0.0f, 0.0f, 0.0f }; // 0..1 stereo activity per band
         std::vector<StereoPoint> vectorPoints;
         bool  hasValidData         = false;
+        bool  hasBandData          = false;
     };
 
     struct TonalBandMetric
