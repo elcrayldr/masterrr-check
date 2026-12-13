@@ -28,7 +28,6 @@ namespace CrayLdr
           })
     {
         setLookAndFeel(&lookAndFeel);
-
         addAndMakeVisible(headerBar);
         addAndMakeVisible(loudnessPanel);
         addAndMakeVisible(peaksPanel);
@@ -37,13 +36,10 @@ namespace CrayLdr
         addAndMakeVisible(spectrumPanel);
         addAndMakeVisible(alertsBar);
         addChildComponent(settingsOverlay);
-
         setResizable(true, true);
         setResizeLimits(960, 220, 2200, 1280);
-
         lastTickTime = juce::Time::getMillisecondCounterHiRes() * 0.001;
         processor.getDemoGenerator().advance(0.05, processor.getSessionState());
-
         applyViewMode(processor.getSessionState().getViewMode(), true);
         startTimerHz(30);
     }
@@ -57,26 +53,15 @@ namespace CrayLdr
     void CrayLdrMasterAnalyzerEditor::applyViewMode(ViewMode mode, bool resizeWindow)
     {
         processor.getSessionState().setViewMode(mode);
-
         if (resizeWindow)
         {
             switch (mode)
             {
-                case ViewMode::Minimal:
-                    setResizeLimits(980, 210, 2200, 360);
-                    setSize(1400, 240);
-                    break;
-                case ViewMode::Standard:
-                    setResizeLimits(1040, 360, 2200, 720);
-                    setSize(1440, 460);
-                    break;
-                case ViewMode::Precision:
-                    setResizeLimits(1080, 620, 2200, 1280);
-                    setSize(1600, 900);
-                    break;
+                case ViewMode::Minimal:   setResizeLimits(980, 210, 2200, 360); setSize(1400, 240); break;
+                case ViewMode::Standard:  setResizeLimits(1040, 360, 2200, 720); setSize(1440, 460); break;
+                case ViewMode::Precision: setResizeLimits(1080, 620, 2200, 1280); setSize(1600, 900); break;
             }
         }
-
         spectrumPanel.setVisible(mode == ViewMode::Precision);
         resized();
         syncAllComponents();
@@ -89,19 +74,17 @@ namespace CrayLdr
         const auto realtime = processor.getRealtimeMeterSnapshot();
         const auto mode = state.getViewMode();
 
-        // Phase 2 partial live feed: these fields are measured from the actual
-        // input buffer. Remaining metrics stay explicitly marked as DEMO.
+        // Phase 2 partial live feed. Remaining demo-only fields stay explicitly marked DEMO.
         if (realtime.hasData)
         {
             snap.peaks.samplePeakL = realtime.samplePeakLDb;
             snap.peaks.samplePeakR = realtime.samplePeakRDb;
             snap.peaks.samplePeakMax = juce::jmax(realtime.samplePeakLDb, realtime.samplePeakRDb);
-            snap.peaks.peakHoldL = juce::jmax(snap.peaks.peakHoldL, realtime.samplePeakLDb);
-            snap.peaks.peakHoldR = juce::jmax(snap.peaks.peakHoldR, realtime.samplePeakRDb);
+            snap.peaks.peakHoldL = realtime.peakHoldLDb;
+            snap.peaks.peakHoldR = realtime.peakHoldRDb;
             snap.peaks.clipCount = static_cast<int>(juce::jmin<std::uint64_t>(realtime.clipEvents, 2147483647u));
             snap.peaks.isClipping = realtime.clipEvents > 0;
             snap.peaks.hasValidData = true;
-
             snap.loudness.rmsDb = realtime.rmsStereoDb;
             snap.stereo.correlation = realtime.correlation;
             snap.stereo.balanceDb = realtime.balanceDb;
@@ -118,7 +101,6 @@ namespace CrayLdr
         tonalPanel.setData(snap.tonal, mode);
         spectrumPanel.setData(snap.spectrum, state.getSpectrumMode(), state.isReferenceVisible(), state.isSpectrumFrozen());
         alertsBar.setData(snap.alerts, state.isHistoryOpen());
-
         settingsOverlay.setVisible(state.isSettingsOpen());
         settingsOverlay.syncFromState(state, &state);
         if (state.isSettingsOpen())
@@ -130,7 +112,6 @@ namespace CrayLdr
         const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
         const double dt = juce::jlimit(0.005, 0.1, now - lastTickTime);
         lastTickTime = now;
-
         processor.getDemoGenerator().advance(dt, processor.getSessionState());
         syncAllComponents();
     }
@@ -138,20 +119,16 @@ namespace CrayLdr
     void CrayLdrMasterAnalyzerEditor::paint(juce::Graphics& g)
     {
         g.fillAll(Palette::bgGeneral);
-
         const auto mode = processor.getSessionState().getViewMode();
         if (mode == ViewMode::Minimal)
         {
-            // Unified container frame around the 4 minimal sections with subtle vertical hairlines
             auto strip = loudnessPanel.getBounds().getUnion(tonalPanel.getBounds()).toFloat();
             CrayLookAndFeel::drawPanelCard(g, strip, true, 6.0f);
-
             g.setColour(Palette::separator);
             g.fillRect(peaksPanel.getX(), static_cast<int>(strip.getY() + 12), 1, static_cast<int>(strip.getHeight() - 24));
             g.fillRect(stereoPanel.getX(), static_cast<int>(strip.getY() + 12), 1, static_cast<int>(strip.getHeight() - 24));
             g.fillRect(tonalPanel.getX(), static_cast<int>(strip.getY() + 12), 1, static_cast<int>(strip.getHeight() - 24));
         }
-
         if (processor.getSessionState().isHistoryOpen() && !historyDrawerBounds.isEmpty())
         {
             CrayLookAndFeel::drawPanelCard(g, historyDrawerBounds.toFloat(), false, 6.0f);
@@ -173,7 +150,6 @@ namespace CrayLdr
         auto area = getLocalBounds().reduced(10);
         const int gap = 8;
         const auto mode = processor.getSessionState().getViewMode();
-
         headerBar.setBounds(area.removeFromTop(44));
         area.removeFromTop(gap);
 
@@ -181,13 +157,11 @@ namespace CrayLdr
         {
             auto alertsArea = area.removeFromBottom(32);
             area.removeFromBottom(gap);
-
             const int w = area.getWidth();
             const int w1 = static_cast<int>(w * 0.27f);
             const int w2 = static_cast<int>(w * 0.24f);
             const int w3 = static_cast<int>(w * 0.24f);
             const int w4 = w - w1 - w2 - w3;
-
             loudnessPanel.setBounds(area.removeFromLeft(w1));
             peaksPanel.setBounds(area.removeFromLeft(w2));
             stereoPanel.setBounds(area.removeFromLeft(w3));
@@ -199,63 +173,50 @@ namespace CrayLdr
         {
             auto alertsArea = area.removeFromBottom(36);
             area.removeFromBottom(gap);
-
             if (processor.getSessionState().isHistoryOpen())
             {
                 historyDrawerBounds = area.removeFromBottom(58);
                 area.removeFromBottom(gap);
             }
-            else
-            {
-                historyDrawerBounds = {};
-            }
+            else historyDrawerBounds = {};
 
             const int totalW = area.getWidth() - gap * 3;
             const int w1 = static_cast<int>(totalW * 0.23f);
             const int w2 = static_cast<int>(totalW * 0.21f);
             const int w3 = static_cast<int>(totalW * 0.26f);
             const int w4 = totalW - w1 - w2 - w3;
-
             loudnessPanel.setBounds(area.removeFromLeft(w1)); area.removeFromLeft(gap);
-            peaksPanel.setBounds(area.removeFromLeft(w2));    area.removeFromLeft(gap);
-            stereoPanel.setBounds(area.removeFromLeft(w3));   area.removeFromLeft(gap);
+            peaksPanel.setBounds(area.removeFromLeft(w2)); area.removeFromLeft(gap);
+            stereoPanel.setBounds(area.removeFromLeft(w3)); area.removeFromLeft(gap);
             tonalPanel.setBounds(area.removeFromLeft(w4));
             alertsBar.setBounds(alertsArea);
         }
-        else // Precision
+        else
         {
             const int topRowH = juce::jlimit(250, 340, static_cast<int>(area.getHeight() * 0.37f));
             auto topRow = area.removeFromTop(topRowH);
             area.removeFromTop(gap);
-
             auto alertsArea = area.removeFromTop(36);
             area.removeFromTop(gap);
-
             if (processor.getSessionState().isHistoryOpen())
             {
                 historyDrawerBounds = area.removeFromTop(58);
                 area.removeFromTop(gap);
             }
-            else
-            {
-                historyDrawerBounds = {};
-            }
+            else historyDrawerBounds = {};
 
             const int totalW = topRow.getWidth() - gap * 3;
             const int w1 = static_cast<int>(totalW * 0.23f);
             const int w2 = static_cast<int>(totalW * 0.21f);
             const int w3 = static_cast<int>(totalW * 0.26f);
             const int w4 = totalW - w1 - w2 - w3;
-
             loudnessPanel.setBounds(topRow.removeFromLeft(w1)); topRow.removeFromLeft(gap);
-            peaksPanel.setBounds(topRow.removeFromLeft(w2));    topRow.removeFromLeft(gap);
-            stereoPanel.setBounds(topRow.removeFromLeft(w3));   topRow.removeFromLeft(gap);
+            peaksPanel.setBounds(topRow.removeFromLeft(w2)); topRow.removeFromLeft(gap);
+            stereoPanel.setBounds(topRow.removeFromLeft(w3)); topRow.removeFromLeft(gap);
             tonalPanel.setBounds(topRow.removeFromLeft(w4));
-
             alertsBar.setBounds(alertsArea);
             spectrumPanel.setBounds(area);
         }
-
         settingsOverlay.setBounds(getLocalBounds());
     }
 } // namespace CrayLdr
