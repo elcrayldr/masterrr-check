@@ -56,8 +56,6 @@ namespace CrayLdr
             const auto& band = metrics.bands[i];
             auto cell = area.removeFromLeft(colW).reduced(isMinimal ? 4 : 6, 0);
 
-            const juce::Colour statusCol = CrayLookAndFeel::severityColour(static_cast<int>(band.status));
-
             g.setFont(CrayLookAndFeel::makeFont(isMinimal ? 8.5f : 9.5f, true));
             g.setColour(band.status == AlertSeverity::Error ? Palette::warnRed : Palette::textSecondary);
             g.drawText(band.name, cell.removeFromTop(14), juce::Justification::centred);
@@ -79,7 +77,7 @@ namespace CrayLdr
                 g.drawText(band.freqRange, bottomLabels, juce::Justification::centred);
             }
 
-            // Vertical gauge with center ref line and target tolerance box
+            // Vertical gauge showing measured band RMS from -80 to 0 dBFS
             auto gauge = cell.reduced(isMinimal ? 10 : 12, 4).toFloat();
             g.setColour(Palette::surfaceInner);
             g.fillRoundedRectangle(gauge, 3.0f);
@@ -87,8 +85,6 @@ namespace CrayLdr
             g.drawRoundedRectangle(gauge, 3.0f, 1.0f);
 
             const float midY = gauge.getCentreY();
-            const float halfH = gauge.getHeight() * 0.5f;
-
             if (metrics.hasLevelData)
             {
                 const float norm = juce::jlimit(0.0f, 1.0f, (band.levelDbfs + 80.0f) / 80.0f);

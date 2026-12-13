@@ -112,7 +112,7 @@ namespace CrayLdr
         std::string freqRange;  // e.g. "20–120 Hz"
         float deviationDb   = 0.0f;   // signed deviation relative to reference
         float toleranceDb   = 3.0f;
-        float levelDbfs = -100.0f;   // +/- allowed range
+        float levelDbfs = -100.0f; // Measured band-limited RMS level in dBFS
         AlertSeverity status = AlertSeverity::NoData;
     };
 

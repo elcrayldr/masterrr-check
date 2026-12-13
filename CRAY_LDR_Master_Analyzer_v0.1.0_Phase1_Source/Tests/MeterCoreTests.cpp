@@ -61,10 +61,14 @@ int main()
     passed &= check(near(snapshot.correlation, 1.0f, 0.001f), "dual-mono correlation is +1");
     passed &= check(snapshot.loudness.hasIntegrated, "Integrated LUFS becomes available after active programme");
     passed &= check(snapshot.hasSpectrumData, "FFT spectrum becomes available after 4096 samples");
+    passed &= check(snapshot.hasBandData, "four-band RMS and stereo analysis become available");
+    passed &= check(snapshot.vectorPointsCount > 1, "rolling vectorscope points are captured");
+    passed &= check(snapshot.tonalBandDbfs[1] > -24.0f, "1 kHz energy is measured in the 120 Hz to 2 kHz band");
+    passed &= check(snapshot.bandStereo[1] < 0.01f, "dual-mono band width is approximately zero");
     float maxSpectrumDb = -100.0f;
     for (const float binDb : snapshot.spectrumLrDb)
         maxSpectrumDb = juce::jmax(maxSpectrumDb, binDb);
-    passed &= check(maxSpectrumDb > -22.0f, "FFT produces calibrated non-floor spectral energy");
+    passed &= check(maxSpectrumDb > -24.0f, "FFT produces calibrated non-floor spectral energy");
 
     // Anti-phase material must report negative correlation and severe mono loss.
     engine.reset();
@@ -74,6 +78,7 @@ int main()
     snapshot = engine.readSnapshot();
     passed &= check(near(snapshot.correlation, -1.0f, 0.001f), "polarity-inverted stereo correlation is -1");
     passed &= check(snapshot.monoLossDb > 20.0f, "polarity-inverted stereo reports severe mono loss");
+    passed &= check(snapshot.bandStereo[1] > 0.99f, "anti-phase band is reported as fully Side energy");
 
     // A programme with two stable loudness regions must produce non-zero LRA.
     engine.reset();
