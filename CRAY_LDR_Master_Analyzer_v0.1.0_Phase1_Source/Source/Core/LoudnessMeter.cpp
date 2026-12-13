@@ -88,9 +88,8 @@ namespace CrayLdr
     void LoudnessMeter::resetState() noexcept
     {
         shelfL.clear(); shelfR.clear(); highPassL.clear(); highPassR.clear();
-        std::fill(momentaryRing.begin(), momentaryRing.end(), 0.0);
-        std::fill(shortTermRing.begin(), shortTermRing.end(), 0.0);
-        std::fill(integratedBlocks.begin(), integratedBlocks.end(), 0.0);
+        // Ring contents are invalidated by resetting the counters; avoid clearing
+        // megabytes of history on the audio thread when the user presses RESET.
         momentaryIndex = shortTermIndex = integratedWrite = integratedCount = 0;
         samplesSinceHop = 0;
         totalSamples = 0;
@@ -119,11 +118,15 @@ namespace CrayLdr
             const double r = highPassR.process(shelfR.process(static_cast<double>(right[i])));
             const double energy = l * l + r * r;
 
-            momentaryEnergySum += energy - momentaryRing[momentaryIndex];
+            const double oldMomentary = totalSamples >= momentaryWindow
+                ? momentaryRing[momentaryIndex] : 0.0;
+            momentaryEnergySum += energy - oldMomentary;
             momentaryRing[momentaryIndex] = energy;
             if (++momentaryIndex == momentaryWindow) momentaryIndex = 0;
 
-            shortTermEnergySum += energy - shortTermRing[shortTermIndex];
+            const double oldShortTerm = totalSamples >= shortTermWindow
+                ? shortTermRing[shortTermIndex] : 0.0;
+            shortTermEnergySum += energy - oldShortTerm;
             shortTermRing[shortTermIndex] = energy;
             if (++shortTermIndex == shortTermWindow) shortTermIndex = 0;
 
