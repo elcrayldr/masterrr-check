@@ -24,6 +24,10 @@ namespace CrayLdr
         LoudnessSnapshot loudness;
         float rmsRDb = -100.0f;
         float rmsStereoDb = -100.0f;
+        float crestFactorDb = -100.0f;
+        bool hasCrestFactorData = false;
+        float truePeakShortTermMaxDb = -100.0f;
+        bool hasTruePeakShortTermData = false;
         float correlation = 0.0f;
         float balanceDb = 0.0f;
         float widthPercent = 0.0f;
@@ -69,6 +73,16 @@ namespace CrayLdr
         std::atomic<float> rmsL { 0.0f }, rmsR { 0.0f }, rmsStereo { 0.0f };
         std::atomic<float> correlation { 0.0f }, balanceDb { 0.0f };
         std::atomic<float> widthPercent { 0.0f }, monoLossDb { 0.0f };
+        std::atomic<float> crestFactorDb { -100.0f };
+        std::atomic<bool> hasCrestFactorData { false };
+        std::uint64_t crestWindowSamples = 1, crestSamplesAccum = 0;
+        double crestEnergyAccum = 0.0;
+        float crestPeakAccum = 0.0f;
+        std::array<std::atomic<float>, truePeakHistorySize> truePeakHistory {};
+        std::atomic<std::size_t> truePeakHistoryWrite { 0 };
+        std::atomic<int> truePeakHistoryCount { 0 };
+        std::uint64_t truePeakWindowSamples = 1, truePeakSamplesAccum = 0;
+        float truePeakWindowPeak = 0.0f;
         std::atomic<std::uint64_t> clipEvents { 0 }, samplesProcessed { 0 };
         std::atomic<bool> hasData { false };
         std::atomic<bool> resetRequested { false };
@@ -80,6 +94,7 @@ namespace CrayLdr
         static constexpr int spectrumHopSize = 1024;
         static constexpr int spectrumBinCount = 128;
         static constexpr int vectorPointCount = 256;
+        static constexpr int truePeakHistorySize = 30;
         static constexpr int vectorDecimation = 64;
         juce::dsp::FFT spectrumFft { spectrumFftOrder };
         std::array<float, spectrumFftSize> spectrumLeftRing {};

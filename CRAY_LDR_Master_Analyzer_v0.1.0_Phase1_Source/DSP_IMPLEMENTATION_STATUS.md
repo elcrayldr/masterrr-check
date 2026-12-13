@@ -12,8 +12,8 @@ This document distinguishes implemented live measurements from analysis modules 
 - True Peak analysis using JUCE FIR oversampling at 4x, with current-block and hold values.
 - Real-time 4096-point Hann FFT, 1024-sample hop, 128 logarithmically spaced bins from 20 Hz to 20 kHz, with independent L/R and Mid/Side spectra.
 - LRA calculation added from 3-second Short-Term observations sampled at 1-second intervals, with -70 LUFS absolute gate, -20 LU relative gate, and P95-P10 histogram estimate. It is not yet validated against official EBU test vectors.
-- Crest Factor currently defined as current-block Sample Peak (max L/R) minus current-block stereo RMS.
-- PSR currently defined as current-block maximum True Peak minus 3-second Short-Term LUFS. This is a project-specific PSR definition and must not be confused with PLR (True Peak minus Integrated LUFS).
+- Crest Factor uses the maximum Sample Peak over a fixed 400 ms window minus the stereo RMS over the same window.
+- PSR uses the maximum True Peak over the trailing 3-second window minus the 3-second Short-Term LUFS from the same interval. It is not PLR (True Peak minus Integrated LUFS).
 
 ## Important implementation notes
 

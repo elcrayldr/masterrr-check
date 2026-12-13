@@ -15,6 +15,8 @@ namespace CrayLdr
     {
         sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
         maximumBlockSize = juce::jmax(1, maximumExpectedSamplesPerBlock);
+        crestWindowSamples = static_cast<std::uint64_t>(std::max(1.0, std::round(sampleRate * 0.4)));
+        truePeakWindowSamples = static_cast<std::uint64_t>(std::max(1.0, std::round(sampleRate * 0.1)));
         loudnessMeter.prepare(sampleRate);
         truePeakInputBuffer.setSize(2, maximumBlockSize, false, false, true);
         truePeakOversampler.initProcessing(static_cast<std::size_t>(maximumBlockSize));
@@ -40,6 +42,17 @@ namespace CrayLdr
         truePeakHoldL.store(0.0f, std::memory_order_relaxed);
         truePeakHoldR.store(0.0f, std::memory_order_relaxed);
         truePeakOversampler.reset();
+        crestFactorDb.store(-100.0f, std::memory_order_relaxed);
+        hasCrestFactorData.store(false, std::memory_order_release);
+        crestSamplesAccum = 0;
+        crestEnergyAccum = 0.0;
+        crestPeakAccum = 0.0f;
+        truePeakHistoryWrite.store(0, std::memory_order_relaxed);
+        truePeakHistoryCount.store(0, std::memory_order_release);
+        truePeakSamplesAccum = 0;
+        truePeakWindowPeak = 0.0f;
+        for (auto& value : truePeakHistory)
+            value.store(0.0f, std::memory_order_relaxed);
         rmsL.store(0.0f, std::memory_order_relaxed);
         rmsR.store(0.0f, std::memory_order_relaxed);
         rmsStereo.store(0.0f, std::memory_order_relaxed);
@@ -244,6 +257,24 @@ namespace CrayLdr
             truePeakOffset += chunk;
         }
 
+        const float blockTruePeakMax = juce::jmax(blockTruePeakL, blockTruePeakR);
+        truePeakWindowPeak = juce::jmax(truePeakWindowPeak, blockTruePeakMax);
+        truePeakSamplesAccum += static_cast<std::uint64_t>(count);
+        while (truePeakSamplesAccum >= truePeakWindowSamples)
+        {
+            const std::size_t write = truePeakHistoryWrite.load(std::memory_order_relaxed);
+            truePeakHistory[write].store(truePeakWindowPeak, std::memory_order_relaxed);
+            truePeakHistoryWrite.store((write + 1) % static_cast<std::size_t>(truePeakHistorySize),
+                                       std::memory_order_release);
+            const int historyCount = truePeakHistoryCount.load(std::memory_order_relaxed);
+            if (historyCount < truePeakHistorySize)
+                truePeakHistoryCount.store(historyCount + 1, std::memory_order_release);
+            truePeakSamplesAccum -= truePeakWindowSamples;
+            // Host blocks are normally much shorter than 100 ms. If a host supplies
+            // a larger block, conservatively carry its peak into each covered window.
+            truePeakWindowPeak = truePeakSamplesAccum > 0 ? blockTruePeakMax : 0.0f;
+        }
+
         double sumL = 0.0, sumR = 0.0, sumMono = 0.0;
         double cross = 0.0;
         double sumSide = 0.0, sumMid = 0.0;
@@ -258,6 +289,7 @@ namespace CrayLdr
             const float ar = std::abs(r);
             blockPeakL = std::max(blockPeakL, al);
             blockPeakR = std::max(blockPeakR, ar);
+            crestPeakAccum = juce::jmax(crestPeakAccum, juce::jmax(al, ar));
 
             const double ld = static_cast<double>(l);
             const double rd = static_cast<double>(r);
@@ -265,6 +297,24 @@ namespace CrayLdr
             const double side = 0.5 * (ld - rd);
             sumL += ld * ld;
             sumR += rd * rd;
+            crestEnergyAccum += 0.5 * (ld * ld + rd * rd);
+            if (++crestSamplesAccum >= crestWindowSamples)
+            {
+                const double meanSquare = crestEnergyAccum / static_cast<double>(crestSamplesAccum);
+                const float windowRms = static_cast<float>(std::sqrt(std::max(0.0, meanSquare)));
+                if (crestPeakAccum > 0.0f && windowRms > 0.0f)
+                {
+                    crestFactorDb.store(toDb(crestPeakAccum) - toDb(windowRms), std::memory_order_relaxed);
+                    hasCrestFactorData.store(true, std::memory_order_release);
+                }
+                else
+                {
+                    hasCrestFactorData.store(false, std::memory_order_release);
+                }
+                crestSamplesAccum = 0;
+                crestEnergyAccum = 0.0;
+                crestPeakAccum = 0.0f;
+            }
             sumMono += mid * mid;
             cross += ld * rd;
             sumMid += mid * mid;
@@ -344,6 +394,23 @@ namespace CrayLdr
         s.rmsLDb = toDb(rmsL.load(std::memory_order_relaxed));
         s.rmsRDb = toDb(rmsR.load(std::memory_order_relaxed));
         s.rmsStereoDb = toDb(rmsStereo.load(std::memory_order_relaxed));
+        s.crestFactorDb = crestFactorDb.load(std::memory_order_relaxed);
+        s.hasCrestFactorData = hasCrestFactorData.load(std::memory_order_acquire);
+        const int tpHistoryCount = truePeakHistoryCount.load(std::memory_order_acquire);
+        if (tpHistoryCount >= truePeakHistorySize)
+        {
+            const std::size_t tpWrite = truePeakHistoryWrite.load(std::memory_order_acquire);
+            const std::size_t tpStart = tpWrite;
+            float maxTp = 0.0f;
+            for (int i = 0; i < truePeakHistorySize; ++i)
+            {
+                const std::size_t index = (tpStart + static_cast<std::size_t>(i))
+                                        % static_cast<std::size_t>(truePeakHistorySize);
+                maxTp = juce::jmax(maxTp, truePeakHistory[index].load(std::memory_order_relaxed));
+            }
+            s.truePeakShortTermMaxDb = toDb(maxTp);
+            s.hasTruePeakShortTermData = true;
+        }
         s.correlation = correlation.load(std::memory_order_relaxed);
         s.balanceDb = balanceDb.load(std::memory_order_relaxed);
         s.widthPercent = widthPercent.load(std::memory_order_relaxed);

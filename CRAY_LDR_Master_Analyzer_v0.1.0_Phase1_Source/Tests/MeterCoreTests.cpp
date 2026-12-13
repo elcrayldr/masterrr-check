@@ -58,6 +58,8 @@ int main()
     snapshot = engine.readSnapshot();
     passed &= check(near(snapshot.samplePeakLDb, -20.0f, 0.15f), "1 kHz -20 dBFS sample peak");
     passed &= check(near(snapshot.rmsStereoDb, -23.0103f, 0.20f), "1 kHz sine RMS calibration");
+    passed &= check(snapshot.hasCrestFactorData, "400 ms Crest Factor window becomes available");
+    passed &= check(near(snapshot.crestFactorDb, 3.0103f, 0.20f), "1 kHz sine Crest Factor is approximately 3.01 dB");
     passed &= check(near(snapshot.correlation, 1.0f, 0.001f), "dual-mono correlation is +1");
     passed &= check(snapshot.loudness.hasIntegrated, "Integrated LUFS becomes available after active programme");
     passed &= check(snapshot.hasSpectrumData, "FFT spectrum becomes available after 4096 samples");
@@ -96,6 +98,26 @@ int main()
     snapshot = engine.readSnapshot();
     passed &= check(snapshot.loudness.hasLra, "LRA becomes available after sufficient programme duration");
     passed &= check(snapshot.loudness.loudnessRangeLu > 1.0f, "LRA responds to programme dynamics");
+    passed &= check(snapshot.hasTruePeakShortTermData, "three-second True Peak history becomes available");
+    passed &= check(snapshot.truePeakShortTermMaxDb - snapshot.loudness.shortTermLufs > 2.0f,
+                    "PSR uses the peak and loudness from the same three-second window");
+
+    // Inter-sample peak test: a 20 kHz tone sampled 15 degrees off its positive peak.
+    engine.reset();
+    juce::AudioBuffer<float> interSample(2, 48000);
+    constexpr float amplitude = 0.8912509f; // -1.0 dBFS peak
+    for (int i = 0; i < interSample.getNumSamples(); ++i)
+    {
+        const float value = amplitude * std::sin(
+            juce::MathConstants<double>::twoPi * 20000.0 * static_cast<double>(i) / 48000.0
+            + juce::MathConstants<double>::pi / 12.0);
+        interSample.setSample(0, i, value);
+        interSample.setSample(1, i, value);
+    }
+    engine.processBlock(interSample);
+    snapshot = engine.readSnapshot();
+    passed &= check(snapshot.truePeakLDb > snapshot.samplePeakLDb + 0.15f,
+                    "4x True Peak detects an inter-sample peak above Sample Peak");
 
     if (!passed)
     {
