@@ -33,8 +33,23 @@ jobs:
         run: >
           cmake --build build
           --config Release
-          --target CrayLdrMasterAnalyzer_VST3
+          --target CrayLdrMasterAnalyzer_VST3 CrayLdrMeterCoreTests
           --parallel
+
+      - name: Run DSP smoke tests
+        shell: pwsh
+        run: |
+          $testExe = "build/CRAYLDRMeterCoreTests_artefacts/Release/CRAY LDR Meter Core Tests.exe"
+          if (-not (Test-Path $testExe)) {
+            $testExe = "build/CrayLdrMeterCoreTests_artefacts/Release/CrayLdrMeterCoreTests.exe"
+          }
+          if (-not (Test-Path $testExe)) {
+            throw "DSP test executable not found"
+          }
+          & $testExe
+          if ($LASTEXITCODE -ne 0) {
+            throw "DSP smoke tests failed with exit code $LASTEXITCODE"
+          }
 
       - name: Verify VST3 bundle
         shell: pwsh
