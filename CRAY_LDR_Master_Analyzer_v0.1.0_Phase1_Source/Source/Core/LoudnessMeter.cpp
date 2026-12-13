@@ -1,6 +1,7 @@
 #include "LoudnessMeter.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace CrayLdr
@@ -77,6 +78,7 @@ namespace CrayLdr
         momentaryRing.assign(momentaryWindow, 0.0);
         shortTermRing.assign(shortTermWindow, 0.0);
         integratedBlocks.assign(kIntegratedHistoryBlocks, 0.0);
+        lraHistory.assign(3600, -100.0f); // 60 minutes of 1-second Short-Term observations
         resetState();
     }
 
@@ -91,10 +93,13 @@ namespace CrayLdr
         // Ring contents are invalidated by resetting the counters; avoid clearing
         // megabytes of history on the audio thread when the user presses RESET.
         momentaryIndex = shortTermIndex = integratedWrite = integratedCount = 0;
+        lraWrite = lraCount = lraHopCounter = 0;
         samplesSinceHop = 0;
         totalSamples = 0;
         momentaryEnergySum = shortTermEnergySum = 0.0;
         hopsSinceIntegratedUpdate = 0;
+        loudnessRangeLu.store(0.0f, std::memory_order_relaxed);
+        hasLra.store(false, std::memory_order_release);
         momentaryLufs.store(-100.0f, std::memory_order_relaxed);
         shortTermLufs.store(-100.0f, std::memory_order_relaxed);
         integratedLufs.store(-100.0f, std::memory_order_relaxed);
@@ -142,7 +147,7 @@ namespace CrayLdr
                     integratedBlocks[integratedWrite] = e400;
                     integratedWrite = (integratedWrite + 1) % integratedBlocks.size();
                     integratedCount = std::min(integratedCount + 1, integratedBlocks.size());
-                    if (++hopsSinceIntegratedUpdate >= 10 || !hasIntegrated.load(std::memory_order_relaxed))
+                    if (++hopsSinceIntegratedUpdate >= 10)
                     {
                         hopsSinceIntegratedUpdate = 0;
                         updateIntegrated();
@@ -151,8 +156,14 @@ namespace CrayLdr
                 if (totalSamples >= shortTermWindow)
                 {
                     const double e3s = shortTermEnergySum / static_cast<double>(shortTermWindow);
-                    shortTermLufs.store(energyToLufs(e3s), std::memory_order_relaxed);
+                    const float shortTermValue = energyToLufs(e3s);
+                    shortTermLufs.store(shortTermValue, std::memory_order_relaxed);
                     hasShortTerm.store(true, std::memory_order_release);
+                    if (++lraHopCounter >= 10)
+                    {
+                        lraHopCounter = 0;
+                        updateLra(shortTermValue);
+                    }
                 }
             }
         }
@@ -193,12 +204,89 @@ namespace CrayLdr
         }
     }
 
+    void LoudnessMeter::updateLra(float shortTermLufsValue) noexcept
+    {
+        if (lraHistory.empty() || !std::isfinite(shortTermLufsValue))
+            return;
+
+        lraHistory[lraWrite] = shortTermLufsValue;
+        lraWrite = (lraWrite + 1) % lraHistory.size();
+        lraCount = std::min(lraCount + 1, lraHistory.size());
+
+        // EBU Tech 3342: 3-second Short-Term observations at 1-second intervals,
+        // absolute gate -70 LUFS, relative gate -20 LU, then P95 - P10.
+        double absoluteEnergySum = 0.0;
+        std::size_t absoluteCount = 0;
+        for (std::size_t i = 0; i < lraCount; ++i)
+        {
+            const double value = static_cast<double>(lraHistory[i]);
+            if (value >= -70.0)
+            {
+                absoluteEnergySum += std::pow(10.0, (value + 0.691) / 10.0);
+                ++absoluteCount;
+            }
+        }
+
+        if (absoluteCount < 2)
+        {
+            hasLra.store(false, std::memory_order_release);
+            return;
+        }
+
+        const double meanEnergy = absoluteEnergySum / static_cast<double>(absoluteCount);
+        const double relativeGateLufs = energyToLufs(meanEnergy) - 20.0;
+        const double gate = std::max(-70.0, relativeGateLufs);
+
+        // 0.1 LU histogram avoids sorting or allocating in the audio callback.
+        constexpr int binCount = 1001;
+        std::array<unsigned int, binCount> histogram {};
+        std::size_t gatedCount = 0;
+        for (std::size_t i = 0; i < lraCount; ++i)
+        {
+            const double value = static_cast<double>(lraHistory[i]);
+            if (value < gate || value > 30.0)
+                continue;
+            const int bin = juce::jlimit(0, binCount - 1,
+                static_cast<int>(std::lround((value + 70.0) * 10.0)));
+            ++histogram[static_cast<std::size_t>(bin)];
+            ++gatedCount;
+        }
+
+        if (gatedCount < 2)
+        {
+            hasLra.store(false, std::memory_order_release);
+            return;
+        }
+
+        auto percentile = [&histogram, gatedCount](double fraction) noexcept
+        {
+            const std::size_t target = static_cast<std::size_t>(
+                std::ceil(fraction * static_cast<double>(gatedCount)));
+            std::size_t cumulative = 0;
+            for (std::size_t i = 0; i < histogram.size(); ++i)
+            {
+                cumulative += histogram[i];
+                if (cumulative >= target)
+                    return -70.0 + static_cast<double>(i) * 0.1;
+            }
+            return 30.0;
+        };
+
+        const double p10 = percentile(0.10);
+        const double p95 = percentile(0.95);
+        loudnessRangeLu.store(static_cast<float>(std::max(0.0, p95 - p10)),
+                              std::memory_order_relaxed);
+        hasLra.store(true, std::memory_order_release);
+    }
+
     LoudnessSnapshot LoudnessMeter::readSnapshot() const noexcept
     {
         LoudnessSnapshot s;
         s.momentaryLufs = momentaryLufs.load(std::memory_order_relaxed);
         s.shortTermLufs = shortTermLufs.load(std::memory_order_relaxed);
         s.integratedLufs = integratedLufs.load(std::memory_order_relaxed);
+        s.loudnessRangeLu = loudnessRangeLu.load(std::memory_order_relaxed);
+        s.hasLra = hasLra.load(std::memory_order_acquire);
         s.hasMomentary = hasMomentary.load(std::memory_order_acquire);
         s.hasShortTerm = hasShortTerm.load(std::memory_order_acquire);
         s.hasIntegrated = hasIntegrated.load(std::memory_order_acquire);
