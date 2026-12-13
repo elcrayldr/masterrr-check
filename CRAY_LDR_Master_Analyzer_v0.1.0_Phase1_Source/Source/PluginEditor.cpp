@@ -84,8 +84,12 @@ namespace CrayLdr
             snap.peaks.peakHoldR = realtime.peakHoldRDb;
             snap.peaks.clipCount = static_cast<int>(juce::jmin<std::uint64_t>(realtime.clipEvents, 2147483647u));
             snap.peaks.isClipping = realtime.clipEvents > 0;
+            snap.peaks.truePeakL = realtime.truePeakLDb;
+            snap.peaks.truePeakR = realtime.truePeakRDb;
+            snap.peaks.truePeakMax = juce::jmax(realtime.truePeakLDb, realtime.truePeakRDb);
+            snap.peaks.truePeakHoldMax = juce::jmax(realtime.truePeakHoldLDb, realtime.truePeakHoldRDb);
             snap.peaks.hasValidData = true;
-            snap.peaks.hasTruePeakData = false; // True Peak oversampling is not implemented yet.
+            snap.peaks.hasTruePeakData = true;
             snap.loudness.rmsDb = realtime.rmsStereoDb;
             snap.loudness.integratedLufs = realtime.loudness.integratedLufs;
             snap.loudness.shortTermLufs = realtime.loudness.shortTermLufs;
