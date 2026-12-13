@@ -65,6 +65,9 @@ namespace CrayLdr
         bool  hasShortTermLufsData  = false;
         bool  hasMomentaryLufsData  = false;
         bool  hasRmsData      = false;
+        bool  hasLraData      = false;
+        bool  hasCrestFactorData = false;
+        bool  hasPsrData      = false;
     };
 
     struct PeakMetrics
