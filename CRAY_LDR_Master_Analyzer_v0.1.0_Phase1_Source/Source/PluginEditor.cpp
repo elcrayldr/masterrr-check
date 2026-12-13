@@ -116,10 +116,14 @@ namespace CrayLdr
             snap.stereo.widthPercent = realtime.widthPercent;
             snap.stereo.monoLossDb = realtime.monoLossDb;
             snap.stereo.monoCompatible = realtime.correlation >= 0.0f;
-            snap.stereo.vectorPoints.clear(); // No real vectorscope buffer has been implemented yet.
+            snap.stereo.vectorPoints.clear(); // Vectorscope trace is a separate pending module.
             snap.stereo.bandStereo.fill(0.0f);
             snap.stereo.hasBandData = false;
             snap.stereo.hasValidData = true;
+            snap.spectrum.liveDbLR = realtime.spectrumLrDb;
+            snap.spectrum.liveDbMid = realtime.spectrumMidDb;
+            snap.spectrum.liveDbSide = realtime.spectrumSideDb;
+            snap.spectrum.hasValidData = realtime.hasSpectrumData;
 
             // Build alerts exclusively from live measurements; never inherit demo alerts.
             const float truePeakMax = juce::jmax(realtime.truePeakLDb, realtime.truePeakRDb);
@@ -160,10 +164,13 @@ namespace CrayLdr
             band.status = AlertSeverity::NoData;
             band.deviationDb = 0.0f;
         }
-        snap.spectrum.hasValidData = false;
-        snap.spectrum.liveDbLR.fill(-100.0f);
-        snap.spectrum.liveDbMid.fill(-100.0f);
-        snap.spectrum.liveDbSide.fill(-100.0f);
+        snap.spectrum.hasValidData = realtime.hasSpectrumData;
+        if (!realtime.hasSpectrumData)
+        {
+            snap.spectrum.liveDbLR.fill(-100.0f);
+            snap.spectrum.liveDbMid.fill(-100.0f);
+            snap.spectrum.liveDbSide.fill(-100.0f);
+        }
 
         headerBar.syncFromState(state, snap.isSimulated);
         loudnessPanel.setData(snap.loudness, state.getActiveTarget(), mode);
