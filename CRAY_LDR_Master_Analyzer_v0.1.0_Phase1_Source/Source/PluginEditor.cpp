@@ -74,7 +74,8 @@ namespace CrayLdr
         const auto realtime = processor.getRealtimeMeterSnapshot();
         const auto mode = state.getViewMode();
 
-        // Phase 2 partial live feed. Remaining demo-only fields stay explicitly marked DEMO.
+        // Phase 2 partial live feed. Remaining demo-only fields stay explicitly unavailable.
+        snap.alerts.clear();
         if (realtime.hasData)
         {
             snap.peaks.samplePeakL = realtime.samplePeakLDb;
@@ -121,7 +122,6 @@ namespace CrayLdr
             snap.stereo.hasValidData = true;
 
             // Build alerts exclusively from live measurements; never inherit demo alerts.
-            snap.alerts.clear();
             const float truePeakMax = juce::jmax(realtime.truePeakLDb, realtime.truePeakRDb);
             if (realtime.clipEvents > 0)
                 snap.alerts.push_back({ "CLIP", "CLIPPING", "Se han detectado muestras por encima de -0.01 dBFS.", AlertSeverity::Error });
@@ -136,6 +136,18 @@ namespace CrayLdr
         }
 
         // Hide modules that still contain demo-only values instead of presenting them as measurements.
+        if (!realtime.hasData)
+        {
+            snap.loudness.hasValidData = false;
+            snap.loudness.hasLufsData = false;
+            snap.loudness.hasIntegratedLufsData = false;
+            snap.loudness.hasShortTermLufsData = false;
+            snap.loudness.hasMomentaryLufsData = false;
+            snap.loudness.hasRmsData = false;
+            snap.loudness.hasLraData = false;
+            snap.loudness.hasCrestFactorData = false;
+            snap.loudness.hasPsrData = false;
+        }
         snap.peaks.hasValidData = realtime.hasData;
         snap.peaks.hasTruePeakData = realtime.hasData;
         snap.stereo.hasValidData = realtime.hasData;
