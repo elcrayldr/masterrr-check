@@ -63,7 +63,7 @@ namespace CrayLdr
         g.setColour(Palette::brandRed);
         g.fillRect(legend.getX(), legend.getCentreY() - 1, 14, 2);
         g.setColour(Palette::textSecondary);
-        g.drawText(spectrumMode == SpectrumMode::LR ? "Espectro L/R" : "Espectro Mid",
+        g.drawText(spectrumMode == SpectrumMode::LR ? "Espectro L/R" : "Espectro Mid/Side",
                    legend.getX() + 18, legend.getY(), 86, legend.getHeight(), juce::Justification::centredLeft);
 
         if (showRef)

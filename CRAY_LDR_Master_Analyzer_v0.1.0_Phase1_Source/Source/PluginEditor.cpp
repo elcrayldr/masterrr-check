@@ -39,7 +39,6 @@ namespace CrayLdr
         setResizable(true, true);
         setResizeLimits(960, 220, 2200, 1280);
         lastTickTime = juce::Time::getMillisecondCounterHiRes() * 0.001;
-        processor.getDemoGenerator().advance(0.05, processor.getSessionState());
         applyViewMode(processor.getSessionState().getViewMode(), true);
         startTimerHz(30);
     }
@@ -75,7 +74,7 @@ namespace CrayLdr
         const auto realtime = processor.getRealtimeMeterSnapshot();
         const auto mode = state.getViewMode();
 
-        // Phase 2 partial live feed. Remaining demo-only fields stay explicitly unavailable.
+        // Live DSP feed. Metrics without a live measurement source remain unavailable.
         snap.alerts.clear();
         if (realtime.hasData)
         {
