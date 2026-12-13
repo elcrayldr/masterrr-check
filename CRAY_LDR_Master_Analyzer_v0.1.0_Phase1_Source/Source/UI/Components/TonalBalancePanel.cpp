@@ -28,11 +28,11 @@ namespace CrayLdr
         {
             g.setFont(CrayLookAndFeel::makeFont(10.0f, true));
             g.setColour(Palette::textSecondary);
-            g.drawText("BALANCE TONAL", area.removeFromTop(14), juce::Justification::centredLeft);
+            g.drawText("NIVELES POR BANDAS", area.removeFromTop(14), juce::Justification::centredLeft);
         }
         else
         {
-            CrayLookAndFeel::drawPanelTitle(g, area.removeFromTop(18), "BALANCE TONAL");
+            CrayLookAndFeel::drawPanelTitle(g, area.removeFromTop(18), "NIVELES POR BANDAS");
             area.removeFromTop(6);
 
             // Bottom diagnostic banner

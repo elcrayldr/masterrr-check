@@ -24,6 +24,8 @@ namespace CrayLdr
     private:
         Callbacks callbacks;
         SpectrumMetrics metrics;
+        SpectrumMetrics frozenMetrics;
+        bool hasFrozenMetrics = false;
         SpectrumMode spectrumMode = SpectrumMode::LR;
         bool showRef = true;
         bool isFrozen = false;

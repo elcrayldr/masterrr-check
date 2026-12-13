@@ -81,7 +81,6 @@ namespace CrayLdr
     void CrayLdrMasterAnalyzerProcessor::resetAnalysis()
     {
         sessionState.resetSession();
-        demoGenerator.reset();
         meterEngine.reset();
     }
 

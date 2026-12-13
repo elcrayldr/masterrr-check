@@ -70,7 +70,8 @@ namespace CrayLdr
     void CrayLdrMasterAnalyzerEditor::syncAllComponents()
     {
         auto& state = processor.getSessionState();
-        auto snap = processor.getLatestSnapshot();
+        AnalysisSnapshot snap;
+        snap.sampleRate = processor.getSampleRate();
         const auto realtime = processor.getRealtimeMeterSnapshot();
         const auto mode = state.getViewMode();
 
@@ -131,7 +132,7 @@ namespace CrayLdr
             snap.stereo.hasValidData = true;
             snap.tonal.hasValidData = realtime.hasBandData;
             snap.tonal.hasLevelData = realtime.hasBandData;
-            snap.tonal.diagnosticBanner = realtime.hasBandData ? "RMS POR BANDAS · dBFS" : "ESPERANDO FFT";
+            snap.tonal.diagnosticBanner = realtime.hasBandData ? "RMS POR BANDAS · SIN REFERENCIA" : "ESPERANDO FFT";
             static const char* tonalNames[4] = { "GRAVES", "MEDIOS", "M. ALTOS", "BRILLO" };
             static const char* tonalRanges[4] = { "20–120 Hz", "120 Hz–2 kHz", "2–7.5 kHz", "7.5–20 kHz" };
             for (std::size_t band = 0; band < 4; ++band)
@@ -152,7 +153,7 @@ namespace CrayLdr
                 snap.alerts.push_back({ "CLIP", "CLIPPING", "Se han detectado muestras por encima de -0.01 dBFS.", AlertSeverity::Error });
             if (truePeakMax >= state.getActiveTarget().truePeakLimitDb)
                 snap.alerts.push_back({ "TRUE_PEAK", "TRUE PEAK", "Se ha superado el límite de dBTP configurado.", AlertSeverity::Error });
-            if (realtime.correlation < 0.0f)
+            if (realtime.correlation < state.getActiveTarget().minCorrelation)
                 snap.alerts.push_back({ "CORRELATION", "CORRELACIÓN", "La correlación negativa indica riesgo de cancelación mono.", AlertSeverity::Warning });
             if (realtime.loudness.hasShortTerm
                 && std::abs(realtime.loudness.shortTermLufs - state.getActiveTarget().targetLufs)
