@@ -1,34 +1,61 @@
 # CRAY LDR — MASTER ANALYZER
 
-Plugin profesional de medicion y analisis de audio para mastering (**Fase 1: Diseno visual y prototipo de interfaz**).
+Plugin de medición y análisis para mastering. **Entrega actual: Fase 1 — interfaz, arquitectura y pass-through. No es todavía un analizador DSP funcional.**
 
-## Estado de la Fase 1
-- **Solo paso directo de audio (pass-through estereo):** no introduce ganancia, compresion, limitacion, EQ ni modificacion de fase.
-- **Datos de demostracion (`DEMO`):** mientras no se implemente el motor DSP en la Fase 2, la interfaz utiliza `DemoDataGenerator` con `AnalysisSnapshot::isSimulated = true` y una insignia visible `DEMO`.
-- **Tres vistas diferenciadas:**
-  - `MINIMAL`: franja panoramica compacta con Loudness, Sample/True Peak, Vectorscopio + Correlacion y Balance Tonal.
-  - `ESTANDAR`: cuatro paneles equilibrados (`LOUDNESS / DINAMICA`, `PICOS`, `CAMPO ESTEREO`, `BALANCE TONAL`) + barra inferior de `AVISOS` e `HISTORIAL`.
-  - `PRECISION`: cuatro paneles superiores + barra intermedia de `AVISOS / HISTORIAL` + analizador `ESPECTRO Y REFERENCIA` (FFT logaritmico 20 Hz–20 kHz, L/R y M/S, Freeze).
+## Estado real de esta entrega
 
-## Arquitectura del proyecto
-- `Source/PluginProcessor.h/.cpp` — Procesador VST3/Standalone pass-through y persistencia de estado.
-- `Source/PluginEditor.h/.cpp` — Editor redimensionable que coordina las tres vistas.
-- `Source/Core/AnalysisData.h` — Estructuras de datos desacopladas del motor DSP.
-- `Source/Core/Presets.h/.cpp` — Perfiles orientativos configurables (`Streaming`, `Reggaeton`, `Trap`, `Hip-Hop / Boom Bap`, `Pop`, `Personalizado`).
-- `Source/Core/SessionState.h/.cpp` — Estado de vista, preset, targets, hold, mono check, freeze, avisos e historial.
-- `Source/Core/DemoDataGenerator.h/.cpp` — Generador de datos simulados para la Fase 1.
-- `Source/UI/Theme/CrayTheme.h/.cpp` — Paleta CRAY LDR y `LookAndFeel` personalizado.
-- `Source/UI/Components/` — `HeaderBar`, `LoudnessPanel`, `PeaksPanel`, `StereoPanel`, `TonalBalancePanel`, `SpectrumPanel`, `AlertsHistoryBar`, `SettingsOverlay`.
-- `Preview/index.html` — Prototipo visual interactivo para revisar las tres vistas sin necesidad de compilar.
+- **Audio:** pass-through estéreo sin ganancia, EQ, compresión, limitación ni modificación intencionada de fase.
+- **Datos:** las lecturas que aparecen en pantalla son generadas por `DemoDataGenerator`; `AnalysisSnapshot::isSimulated = true`. La insignia `DEMO` debe permanecer visible.
+- **No medir como si fueran datos reales:** LUFS, RMS, LRA, crest factor, Sample Peak, True Peak, clipping, correlación, vectorscopio, balance tonal y espectro son actualmente datos simulados.
+- **Vistas:** MINIMAL, ESTANDAR y PRECISION están implementadas como layouts de interfaz.
+- **DSP real:** pendiente de la Fase 2.
 
-## Compilacion Windows VST3 (x64)
-Requisitos: Visual Studio 2022 (MSVC), CMake 3.22+, Git (o `JUCE_DIR` local apuntando a JUCE 8.0.6).
+## Vistas
+
+- `MINIMAL`: franja panorámica compacta con Loudness, Sample/True Peak, vectorscopio/correlación y balance tonal.
+- `ESTANDAR`: cuatro paneles principales y barra inferior de avisos/historial.
+- `PRECISION`: cuatro paneles superiores, avisos/historial y panel de espectro con referencia y controles L/R, M/S y Freeze.
+
+## Arquitectura
+
+- `Source/PluginProcessor.h/.cpp`: procesador VST3/Standalone, pass-through y persistencia de estado.
+- `Source/PluginEditor.h/.cpp`: editor redimensionable y coordinación de vistas.
+- `Source/Core/AnalysisData.h`: estructuras de datos de análisis.
+- `Source/Core/Presets.h/.cpp`: perfiles orientativos Streaming, Reggaeton, Trap, Hip-Hop/Boom Bap, Pop y Personalizado.
+- `Source/Core/SessionState.h/.cpp`: vista, presets, objetivos, hold, mono check, freeze, avisos e historial.
+- `Source/Core/DemoDataGenerator.h/.cpp`: generador de datos simulados de Fase 1.
+- `Source/UI/Theme/`: paleta CRAY LDR y LookAndFeel.
+- `Source/UI/Components/`: componentes de la interfaz.
+- `Preview/index.html`: prototipo visual de las tres vistas.
+
+## Compilación Windows VST3 x64
+
+Requisitos: Visual Studio 2022, CMake 3.22+ y conexión a Internet para descargar JUCE 8.0.6 mediante CMake FetchContent.
+
+El workflow `.github/workflows/windows.yml` compila directamente esta carpeta de fuentes (no el ZIP archivado) y genera el artefacto:
+
+`CRAY-LDR-Master-Analyzer-VST3-Windows-x64`
+
+Compilación local desde esta carpeta:
 
 ```powershell
-cmake --preset win-x64-release
-cmake --build --preset win-x64-release --parallel
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCRAY_BUILD_STANDALONE=OFF
+cmake --build build --config Release --target CrayLdrMasterAnalyzer_VST3 --parallel
 ```
 
-Tambien se incluye `.github/workflows/build.yml` para compilar en `windows-2022` via GitHub Actions.
+Salida esperada:
 
-> **Nota de esta entrega:** En este equipo local no estan instalados `cmake`, `git` ni `MSVC`, por lo que la compilacion del binario `.vst3` y las pruebas en FL Studio 26 / Cubase 13 quedan pendientes para un entorno con Visual Studio 2022 o GitHub Actions.
+`build/CrayLdrMasterAnalyzer_artefacts/Release/VST3/`
+
+## Pendiente antes de considerar el plugin terminado
+
+1. Motor de loudness conforme a ITU-R BS.1770 / EBU R128: K-weighting, gating, Momentary, Short-Term, Integrated y LRA.
+2. Sample Peak y True Peak mediante reconstrucción/oversampling; separar dBFS y dBTP.
+3. RMS, crest factor y métricas de dinámica calculadas desde el audio real.
+4. Correlación L/R, balance, anchura, suma mono y vectorscopio calculados desde muestras reales.
+5. FFT real con escala logarítmica correcta, modos L/R y M/S, peak trace y freeze.
+6. Balance tonal derivado del espectro medido; referencias configurables y documentadas, no valores universales por género.
+7. Historial de lecturas real, hold coherente y persistencia completa de parámetros.
+8. Pruebas de carga, pass-through y traducción en FL Studio 26 y Cubase 13.
+
+**No anunciar ni utilizar esta versión como medidor de mastering fiable hasta completar la Fase 2 y validar las mediciones con señales de prueba conocidas.**
