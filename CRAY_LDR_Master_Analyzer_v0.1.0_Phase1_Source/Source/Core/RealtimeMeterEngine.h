@@ -74,9 +74,13 @@ namespace CrayLdr
         static constexpr int spectrumHopSize = 1024;
         static constexpr int spectrumBinCount = 128;
         juce::dsp::FFT spectrumFft { spectrumFftOrder };
+        std::array<float, spectrumFftSize> spectrumLeftRing {};
+        std::array<float, spectrumFftSize> spectrumRightRing {};
         std::array<float, spectrumFftSize> spectrumMidRing {};
         std::array<float, spectrumFftSize> spectrumSideRing {};
         std::array<float, spectrumFftSize> spectrumWindow {};
+        std::array<float, spectrumFftSize * 2> spectrumLeftFftData {};
+        std::array<float, spectrumFftSize * 2> spectrumRightFftData {};
         std::array<float, spectrumFftSize * 2> spectrumMidFftData {};
         std::array<float, spectrumFftSize * 2> spectrumSideFftData {};
         std::array<float, spectrumBinCount + 1> spectrumEdgesHz {};
