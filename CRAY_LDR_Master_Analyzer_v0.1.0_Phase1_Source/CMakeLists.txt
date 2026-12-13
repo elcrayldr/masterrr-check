@@ -69,6 +69,8 @@ set(CRAY_SOURCES
     Source/Core/DemoDataGenerator.h
     Source/Core/RealtimeMeterEngine.cpp
     Source/Core/RealtimeMeterEngine.h
+    Source/Core/LoudnessMeter.cpp
+    Source/Core/LoudnessMeter.h
     Source/UI/Theme/CrayTheme.cpp
     Source/UI/Theme/CrayTheme.h
     Source/UI/Components/HeaderBar.cpp
