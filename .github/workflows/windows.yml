@@ -1,15 +1,58 @@
-name: VST3 Windows
-on: [push, workflow_dispatch]
+name: CRAY LDR Master Analyzer - Windows VST3
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "CRAY_LDR_Master_Analyzer_v0.1.0_Phase1_Source/**"
+      - ".github/workflows/windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
   build:
+    name: Build VST3 (Windows x64)
     runs-on: windows-2022
+    timeout-minutes: 45
+
     steps:
-      - uses: actions/checkout@v4
-      - run: 7z x CrayLDR_MasterAnalyzer_fase1.zip -osrc
-      - run: cmake -S src -B build -G "Visual Studio 17 2022" -A x64
-      - run: cmake --build build --config Release --target MasterAnalyzer_VST3 --parallel
-      - uses: actions/upload-artifact@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake (JUCE 8.0.6)
+        run: >
+          cmake -S "CRAY_LDR_Master_Analyzer_v0.1.0_Phase1_Source"
+          -B build
+          -G "Visual Studio 17 2022"
+          -A x64
+          -DCRAY_BUILD_STANDALONE=OFF
+
+      - name: Build VST3
+        run: >
+          cmake --build build
+          --config Release
+          --target CrayLdrMasterAnalyzer_VST3
+          --parallel
+
+      - name: Verify VST3 bundle
+        shell: pwsh
+        run: |
+          $pluginPath = "build/CrayLdrMasterAnalyzer_artefacts/Release/VST3"
+          if (-not (Test-Path $pluginPath)) {
+            throw "VST3 output folder not found: $pluginPath"
+          }
+          $bundle = Get-ChildItem $pluginPath -Directory -Filter "*.vst3" | Select-Object -First 1
+          if (-not $bundle) {
+            throw "No .vst3 bundle was generated in $pluginPath"
+          }
+          Write-Host "Verified VST3 bundle: $($bundle.FullName)"
+
+      - name: Upload VST3 artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: CrayLdrMasterAnalyzer-VST3
-          path: build/MasterAnalyzer_artefacts/Release/VST3/
+          name: CRAY-LDR-Master-Analyzer-VST3-Windows-x64
+          path: build/CrayLdrMasterAnalyzer_artefacts/Release/VST3/*.vst3/
           if-no-files-found: error
+          compression-level: 6
