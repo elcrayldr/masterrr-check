@@ -85,7 +85,7 @@ namespace CrayLdr
             snap.peaks.clipCount = static_cast<int>(juce::jmin<std::uint64_t>(realtime.clipEvents, 2147483647u));
             snap.peaks.isClipping = realtime.clipEvents > 0;
             snap.peaks.hasValidData = true;
-            snap.loudness.rmsDb = realtime.rmsStereoDb;
+            snap.loudness.rmsDb = realtime.rmsStereoDb;\n            snap.loudness.integratedLufs = realtime.loudness.integratedLufs;\n            snap.loudness.shortTermLufs = realtime.loudness.shortTermLufs;\n            snap.loudness.momentaryLufs = realtime.loudness.momentaryLufs;\n            snap.loudness.hasLufsData = realtime.loudness.hasIntegrated\n                                     && realtime.loudness.hasShortTerm\n                                     && realtime.loudness.hasMomentary;\n            snap.loudness.hasRmsData = true;\n            snap.loudness.hasValidData = false;
             snap.stereo.correlation = realtime.correlation;
             snap.stereo.balanceDb = realtime.balanceDb;
             snap.stereo.widthPercent = realtime.widthPercent;
