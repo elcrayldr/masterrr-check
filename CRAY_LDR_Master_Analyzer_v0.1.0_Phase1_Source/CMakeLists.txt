@@ -67,6 +67,8 @@ set(CRAY_SOURCES
     Source/Core/SessionState.h
     Source/Core/DemoDataGenerator.cpp
     Source/Core/DemoDataGenerator.h
+    Source/Core/RealtimeMeterEngine.cpp
+    Source/Core/RealtimeMeterEngine.h
     Source/UI/Theme/CrayTheme.cpp
     Source/UI/Theme/CrayTheme.h
     Source/UI/Components/HeaderBar.cpp
