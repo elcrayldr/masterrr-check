@@ -89,9 +89,12 @@ namespace CrayLdr
             snap.loudness.integratedLufs = realtime.loudness.integratedLufs;
             snap.loudness.shortTermLufs = realtime.loudness.shortTermLufs;
             snap.loudness.momentaryLufs = realtime.loudness.momentaryLufs;
+            snap.loudness.hasIntegratedLufsData = realtime.loudness.hasIntegrated;
+            snap.loudness.hasShortTermLufsData = realtime.loudness.hasShortTerm;
+            snap.loudness.hasMomentaryLufsData = realtime.loudness.hasMomentary;
             snap.loudness.hasLufsData = realtime.loudness.hasIntegrated
-                                     && realtime.loudness.hasShortTerm
-                                     && realtime.loudness.hasMomentary;
+                                     || realtime.loudness.hasShortTerm
+                                     || realtime.loudness.hasMomentary;
             snap.loudness.hasRmsData = true;
             snap.loudness.hasValidData = false;
             snap.stereo.correlation = realtime.correlation;
