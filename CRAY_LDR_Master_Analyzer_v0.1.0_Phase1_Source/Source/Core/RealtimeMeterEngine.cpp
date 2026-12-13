@@ -21,6 +21,8 @@ namespace CrayLdr
     {
         peakL.store(0.0f, std::memory_order_relaxed);
         peakR.store(0.0f, std::memory_order_relaxed);
+        peakHoldL.store(0.0f, std::memory_order_relaxed);
+        peakHoldR.store(0.0f, std::memory_order_relaxed);
         rmsL.store(0.0f, std::memory_order_relaxed);
         rmsR.store(0.0f, std::memory_order_relaxed);
         rmsStereo.store(0.0f, std::memory_order_relaxed);
@@ -98,8 +100,10 @@ namespace CrayLdr
         const float meanMono = static_cast<float>(sumMono * invN);
         const double denom = std::sqrt(std::max(kEpsilon, sumL * sumR));
 
-        storePeak(peakL, blockPeakL);
-        storePeak(peakR, blockPeakR);
+        peakL.store(blockPeakL, std::memory_order_relaxed);
+        peakR.store(blockPeakR, std::memory_order_relaxed);
+        storePeak(peakHoldL, blockPeakL);
+        storePeak(peakHoldR, blockPeakR);
         rmsL.store(std::sqrt(meanL), std::memory_order_relaxed);
         rmsR.store(std::sqrt(meanR), std::memory_order_relaxed);
         rmsStereo.store(std::sqrt(meanStereo), std::memory_order_relaxed);
@@ -129,6 +133,8 @@ namespace CrayLdr
         RealtimeMeterSnapshot s;
         s.samplePeakLDb = toDb(peakL.load(std::memory_order_relaxed));
         s.samplePeakRDb = toDb(peakR.load(std::memory_order_relaxed));
+        s.peakHoldLDb = toDb(peakHoldL.load(std::memory_order_relaxed));
+        s.peakHoldRDb = toDb(peakHoldR.load(std::memory_order_relaxed));
         s.rmsLDb = toDb(rmsL.load(std::memory_order_relaxed));
         s.rmsRDb = toDb(rmsR.load(std::memory_order_relaxed));
         s.rmsStereoDb = toDb(rmsStereo.load(std::memory_order_relaxed));
