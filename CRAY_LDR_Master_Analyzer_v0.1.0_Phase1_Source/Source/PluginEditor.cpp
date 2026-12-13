@@ -119,7 +119,39 @@ namespace CrayLdr
             snap.stereo.bandStereo.fill(0.0f);
             snap.stereo.hasBandData = false;
             snap.stereo.hasValidData = true;
+
+            // Build alerts exclusively from live measurements; never inherit demo alerts.
+            snap.alerts.clear();
+            const float truePeakMax = juce::jmax(realtime.truePeakLDb, realtime.truePeakRDb);
+            if (realtime.clipEvents > 0)
+                snap.alerts.push_back({ "CLIP", "CLIPPING", "Se han detectado muestras por encima de -0.01 dBFS.", AlertSeverity::Error });
+            if (truePeakMax >= state.getActiveTarget().truePeakLimitDb)
+                snap.alerts.push_back({ "TRUE_PEAK", "TRUE PEAK", "Se ha superado el límite de dBTP configurado.", AlertSeverity::Error });
+            if (realtime.correlation < 0.0f)
+                snap.alerts.push_back({ "CORRELATION", "CORRELACIÓN", "La correlación negativa indica riesgo de cancelación mono.", AlertSeverity::Warning });
+            if (realtime.loudness.hasShortTerm
+                && std::abs(realtime.loudness.shortTermLufs - state.getActiveTarget().targetLufs)
+                    > state.getActiveTarget().lufsToleranceLu)
+                snap.alerts.push_back({ "LOUDNESS", "LOUDNESS", "El Short-Term está fuera de la tolerancia configurada.", AlertSeverity::Warning });
         }
+
+        // Hide modules that still contain demo-only values instead of presenting them as measurements.
+        snap.peaks.hasValidData = realtime.hasData;
+        snap.peaks.hasTruePeakData = realtime.hasData;
+        snap.stereo.hasValidData = realtime.hasData;
+        snap.stereo.hasBandData = false;
+        snap.stereo.vectorPoints.clear();
+        snap.tonal.hasValidData = false;
+        snap.tonal.diagnosticBanner = "ANÁLISIS EN DESARROLLO";
+        for (auto& band : snap.tonal.bands)
+        {
+            band.status = AlertSeverity::NoData;
+            band.deviationDb = 0.0f;
+        }
+        snap.spectrum.hasValidData = false;
+        snap.spectrum.liveDbLR.fill(-100.0f);
+        snap.spectrum.liveDbMid.fill(-100.0f);
+        snap.spectrum.liveDbSide.fill(-100.0f);
 
         headerBar.syncFromState(state, snap.isSimulated);
         loudnessPanel.setData(snap.loudness, state.getActiveTarget(), mode);
@@ -160,14 +192,15 @@ namespace CrayLdr
         {
             CrayLookAndFeel::drawPanelCard(g, historyDrawerBounds.toFloat(), false, 6.0f);
             auto inner = historyDrawerBounds.reduced(14, 10);
-            CrayLookAndFeel::drawPanelTitle(g, inner.removeFromTop(18), "HISTORIAL DE LECTURAS (DEMO)");
+            CrayLookAndFeel::drawPanelTitle(g, inner.removeFromTop(18), "HISTORIAL DE LECTURAS");
             g.setFont(CrayLookAndFeel::makeFont(10.0f, false, true));
             g.setColour(Palette::textSecondary);
-            const auto& snap = processor.getLatestSnapshot();
-            g.drawText("LUFS I (DEMO): " + juce::String(snap.loudness.integratedLufs, 1)
-                       + "  |  TP MAX: " + juce::String(snap.peaks.truePeakHoldMax, 1) + " dBTP"
-                       + "  |  CORR: " + juce::String(snap.stereo.correlation, 2)
-                       + "  |  CLIPS: " + juce::String(snap.peaks.clipCount),
+            const auto realtime = processor.getRealtimeMeterSnapshot();
+            const auto loudness = realtime.loudness;
+            g.drawText("LUFS I: " + (loudness.hasIntegrated ? juce::String(loudness.integratedLufs, 1) : juce::String("--.-"))
+                       + "  |  TP MAX: " + juce::String(juce::jmax(realtime.truePeakHoldLDb, realtime.truePeakHoldRDb), 1) + " dBTP"
+                       + "  |  CORR: " + juce::String(realtime.correlation, 2)
+                       + "  |  CLIPS: " + juce::String(static_cast<juce::int64>(realtime.clipEvents)),
                        inner, juce::Justification::centredLeft);
         }
     }
