@@ -11,13 +11,20 @@ namespace CrayLdr
         constexpr float kClipThreshold = 0.999f;
     }
 
-    void RealtimeMeterEngine::prepare(double newSampleRate) noexcept
+    void RealtimeMeterEngine::prepare(double newSampleRate)
     {
         sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
-        reset();
+        loudnessMeter.prepare(sampleRate);
+        resetState();
     }
 
     void RealtimeMeterEngine::reset() noexcept
+    {
+        resetRequested.store(true, std::memory_order_release);
+        loudnessMeter.reset();
+    }
+
+    void RealtimeMeterEngine::resetState() noexcept
     {
         peakL.store(0.0f, std::memory_order_relaxed);
         peakR.store(0.0f, std::memory_order_relaxed);
@@ -51,6 +58,10 @@ namespace CrayLdr
 
     void RealtimeMeterEngine::processBlock(const juce::AudioBuffer<float>& buffer) noexcept
     {
+        if (resetRequested.exchange(false, std::memory_order_acq_rel))
+            resetState();
+        loudnessMeter.processBlock(buffer);
+
         const int channels = buffer.getNumChannels();
         const int count = buffer.getNumSamples();
         if (channels < 2 || count <= 0)
