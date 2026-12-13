@@ -1,38 +1,45 @@
 # CRAY LDR Master Analyzer — DSP implementation status
 
-This document distinguishes implemented live measurements from analysis modules that are still pending. A successful build only proves compilation and bundle generation; it does not certify measurement accuracy.
+This status separates live-connected measurements from independent standards validation. A successful build proves compilation and bundle generation only; it does not certify measurement accuracy.
 
-## Live measurements currently connected
+## Live DSP connected
 
-- Sample peak (L/R) and block peak hold.
-- RMS (L/R and stereo).
-- Clipping event transitions (threshold currently 0.999 linear).
-- Stereo correlation, L/R balance, mid/side width estimate and stereo-to-mono level difference.
-- K-weighted loudness core: Momentary (400 ms), Short-Term (3 s), and Integrated loudness using 400 ms blocks with 100 ms hop, absolute gate -70 LUFS and relative gate -10 LU.
-- True Peak analysis using JUCE FIR oversampling at 4x, with current-block and hold values.
-- Real-time 4096-point Hann FFT, 1024-sample hop, 128 logarithmically spaced bins from 20 Hz to 20 kHz, with independent L/R and Mid/Side spectra.
-- LRA calculation added from 3-second Short-Term observations sampled at 1-second intervals, with -70 LUFS absolute gate, -20 LU relative gate, and P95-P10 histogram estimate. It is not yet validated against official EBU test vectors.
-- Crest Factor uses the maximum Sample Peak over a fixed 400 ms window minus the stereo RMS over the same window.
-- PSR uses the maximum True Peak over the trailing 3-second window minus the 3-second Short-Term LUFS from the same interval. It is not PLR (True Peak minus Integrated LUFS).
+- Sample Peak L/R, per-block values and peak hold (dBFS).
+- True Peak L/R using JUCE FIR oversampling at 4x, current-block and hold values (dBTP).
+- RMS L/R and stereo.
+- Clipping event transitions at 0.999 linear (approximately -0.01 dBFS).
+- Stereo correlation, L/R balance, Mid/Side width estimate, stereo-to-mono level difference and rolling vectorscope trace.
+- K-weighted Momentary (400 ms), Short-Term (3 s) and Integrated loudness. Momentary/Integrated blocks are 400 ms with 100 ms hop; absolute gate -70 LUFS and relative gate -10 LU.
+- LRA from 3-second Short-Term observations sampled every 1 second, with -70 LUFS absolute gate, -20 LU relative gate and P95-P10 histogram estimate.
+- Crest Factor from maximum Sample Peak minus stereo RMS over the same fixed 400 ms window.
+- PSR from maximum True Peak over the trailing 3-second window minus Short-Term LUFS from the corresponding 3-second interval. This is not PLR (True Peak minus Integrated LUFS).
+- Real-time 4096-point Hann FFT, 1024-sample hop and 128 logarithmically spaced bands. L/R and Mid/Side data are exposed to the UI.
+- Four measured RMS bands: 20–120 Hz, 120 Hz–2 kHz, 2–7.5 kHz and 7.5–20 kHz, plus per-band Side-energy ratio.
+- The UI consumes fresh live snapshots; the DemoDataGenerator is no longer compiled into the plugin. No synthetic measurements are exposed.
+- FFT Freeze captures the first valid frame after activation and holds it until released.
 
-## Important implementation notes
+## Important limits
 
-- The plug-in remains a strict pass-through; the analysis path must not alter program audio.
-- True Peak is an oversampled estimate. It must still be compared against trusted EBU/ITU reference files before being described as standards-validated.
-- The LUFS implementation is BS.1770-oriented, not yet certified. Validate filter response, gating, block alignment and output against reference vectors at 44.1, 48, 88.2 and 96 kHz.
-- FFT spectrum is connected to live input. Per-band RMS levels (20–120 Hz, 120 Hz–2 kHz, 2–7.5 kHz, 7.5–20 kHz), per-band Mid/Side energy ratios and a rolling vectorscope trace are now connected. These measurements still require calibrated reference validation.
-- LRA, Crest Factor and PSR are now connected to live measurements, but remain unvalidated against independent reference material.
-- Mono input is not currently supported by the real-time meter engine; the processor currently declares a stereo-only bus layout.
+- Audio path remains strict pass-through. The analyzer reads the input buffer and does not process program samples.
+- Stereo-only bus layout; mono and multichannel inputs are not supported.
+- The four RMS bands are not a calibrated tonal-balance curve. No genre/reference curve is currently applied; UI labels these as measured band levels.
+- Integrated and LRA history buffers are currently limited to 60 minutes.
+- True Peak is an oversampled estimate, not yet validated against official EBU/ITU test vectors.
+- The LUFS implementation is BS.1770-oriented, not certified. Validate filter response, gating, block alignment and output against reference vectors at 44.1, 48, 88.2 and 96 kHz.
+- LRA, Crest Factor, PSR, FFT amplitude calibration and band levels remain unvalidated against independent reference material.
+- Build success is not proof of bit-identical pass-through, host stability or metrological accuracy.
 
 ## Required validation before release
 
-1. Feed digital silence, -20 dBFS 1 kHz sine, dual-mono sine, polarity-inverted stereo, hard-panned signals and inter-sample peak test vectors.
-2. Validate the FFT amplitude calibration with bin-centred and off-bin sine waves, pink noise and white noise at multiple sample rates.
+1. Feed digital silence, -20 dBFS 1 kHz sine, dual-mono sine, polarity-inverted stereo, hard-panned signals and known inter-sample peak test vectors.
 2. Compare Integrated, Momentary and Short-Term LUFS against a trusted EBU R128 / ITU-R BS.1770 reference meter.
 3. Compare LRA against EBU Tech 3342 reference material, including gated and low-dynamic-range programme cases.
-4. Verify Crest Factor with constant-amplitude sine and transient test signals; verify PSR against a documented reference calculation.
-3. Compare 4x True Peak against known inter-sample peak vectors; verify no false over-read on silence and steady tones.
-4. Verify reset, transport stop/start, sample-rate changes, variable block sizes and long sessions.
-5. Confirm bit-identical input/output pass-through in a DAW loopback or offline null test.
+4. Verify Crest Factor with constant-amplitude sine and transient test signals.
+5. Verify PSR using a documented 3-second True Peak / Short-Term LUFS calculation; for a dual-mono 1 kHz sine, BS.1770 summed-channel loudness means PSR is not the 3.01 dB single-channel crest factor.
+6. Validate FFT amplitude with bin-centred and off-bin sine waves, pink noise and white noise at multiple sample rates.
+7. Compare 4x True Peak against known inter-sample peak vectors; verify no false over-read on silence and steady tones.
+8. Verify reset, transport stop/start, sample-rate changes, variable block sizes and long sessions.
+9. Confirm bit-identical input/output pass-through in a DAW loopback or offline null test.
+10. Test loading, scanning, resizing and playback in FL Studio 26 and Cubase 13.
 
-Do not remove the DEMO status from the overall interface until every remaining panel is driven by real analysis data and has passed validation.
+Do not describe this build as standards-validated or use it as the sole mastering compliance meter until the independent validation is complete.

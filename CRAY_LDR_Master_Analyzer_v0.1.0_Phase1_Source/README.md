@@ -1,61 +1,67 @@
 # CRAY LDR — MASTER ANALYZER
 
-Plugin de medición y análisis para mastering. **Entrega actual: Fase 1 — interfaz, arquitectura y pass-through. No es todavía un analizador DSP funcional.**
+Plugin VST3 de medición y análisis para mastering. **Estado: motor DSP en tiempo real conectado; validación de conformidad y pruebas de DAW todavía pendientes.**
 
-## Estado real de esta entrega
+## Mediciones conectadas a la señal de entrada
 
-- **Audio:** pass-through estéreo sin ganancia, EQ, compresión, limitación ni modificación intencionada de fase.
-- **Datos:** las lecturas que aparecen en pantalla son generadas por `DemoDataGenerator`; `AnalysisSnapshot::isSimulated = true`. La insignia `DEMO` debe permanecer visible.
-- **No medir como si fueran datos reales:** LUFS, RMS, LRA, crest factor, Sample Peak, True Peak, clipping, correlación, vectorscopio, balance tonal y espectro son actualmente datos simulados.
-- **Vistas:** MINIMAL, ESTANDAR y PRECISION están implementadas como layouts de interfaz.
-- **DSP real:** pendiente de la Fase 2.
+- **Sample Peak L/R:** pico de muestra por bloque y Peak Hold, en dBFS.
+- **True Peak L/R:** estimación mediante sobremuestreo FIR 4x, en dBTP, con lectura de bloque y hold.
+- **RMS L/R y estéreo:** energía de las muestras del bloque actual.
+- **Loudness K-weighted:** Momentary (400 ms), Short-Term (3 s) e Integrated, con bloques de 400 ms y salto de 100 ms; gating absoluto -70 LUFS y relativo -10 LU.
+- **LRA:** estimación a partir de observaciones Short-Term de 3 s cada 1 s, con gating -70 LUFS / -20 LU y percentiles P95-P10.
+- **Crest Factor:** Sample Peak menos RMS estéreo calculados sobre la misma ventana fija de 400 ms.
+- **PSR:** máximo True Peak de la ventana móvil de 3 s menos Short-Term LUFS de 3 s. No es PLR (True Peak menos Integrated LUFS).
+- **Estéreo:** correlación L/R, balance, anchura Mid/Side, pérdida al sumar a mono y traza de vectorscopio.
+- **FFT:** ventana Hann de 4096 muestras, salto de 1024, 128 bandas logarítmicas y vistas L/R o Mid/Side.
+- **Bandas RMS:** 20–120 Hz, 120 Hz–2 kHz, 2–7.5 kHz y 7.5–20 kHz. Son niveles por banda, no una curva de balance tonal calibrada contra una referencia.
+- **Historial y alertas:** lecturas reales del motor DSP; no se inyectan valores sintéticos en la interfaz.
+
+## Límites conocidos
+
+- El audio permanece en **pass-through**: el análisis lee la señal, no aplica EQ, dinámica, ganancia ni limitación.
+- La entrada/salida declarada es estéreo. Mono y configuraciones multicanal no están soportados todavía.
+- True Peak 4x, LUFS, LRA, FFT, bandas y PSR están implementados, pero **no se declaran conformes ni certificados** hasta validarlos contra vectores de referencia EBU/ITU independientes.
+- Las bandas RMS no sustituyen una referencia tonal. La interfaz las identifica como niveles por bandas para no presentar una comparación inexistente.
+- La ventana histórica de Integrated y LRA está limitada a 60 minutos.
+- Freeze conserva el último frame FFT válido hasta desactivarlo.
+- La compilación correcta no demuestra por sí sola precisión metrológica ni pass-through bit-identical.
 
 ## Vistas
 
-- `MINIMAL`: franja panorámica compacta con Loudness, Sample/True Peak, vectorscopio/correlación y balance tonal.
-- `ESTANDAR`: cuatro paneles principales y barra inferior de avisos/historial.
-- `PRECISION`: cuatro paneles superiores, avisos/historial y panel de espectro con referencia y controles L/R, M/S y Freeze.
+- `MINIMAL`: franja compacta con Loudness, picos, estéreo y niveles por bandas.
+- `STANDARD`: paneles principales y barra inferior de avisos/historial.
+- `PRECISION`: paneles superiores, avisos/historial y espectro FFT con modos L/R y M/S y Freeze.
 
 ## Arquitectura
 
-- `Source/PluginProcessor.h/.cpp`: procesador VST3/Standalone, pass-through y persistencia de estado.
-- `Source/PluginEditor.h/.cpp`: editor redimensionable y coordinación de vistas.
-- `Source/Core/AnalysisData.h`: estructuras de datos de análisis.
-- `Source/Core/Presets.h/.cpp`: perfiles orientativos Streaming, Reggaeton, Trap, Hip-Hop/Boom Bap, Pop y Personalizado.
-- `Source/Core/SessionState.h/.cpp`: vista, presets, objetivos, hold, mono check, freeze, avisos e historial.
-- `Source/Core/DemoDataGenerator.h/.cpp`: generador de datos simulados de Fase 1.
-- `Source/UI/Theme/`: paleta CRAY LDR y LookAndFeel.
-- `Source/UI/Components/`: componentes de la interfaz.
-- `Preview/index.html`: prototipo visual de las tres vistas.
+- `Source/PluginProcessor.h/.cpp`: procesador VST3, pass-through y persistencia de estado.
+- `Source/PluginEditor.h/.cpp`: editor redimensionable y conexión de datos DSP a la interfaz.
+- `Source/Core/RealtimeMeterEngine.h/.cpp`: medición en tiempo real, FFT, bandas, vectorscopio, Crest Factor y True Peak.
+- `Source/Core/LoudnessMeter.h/.cpp`: K-weighting, Momentary, Short-Term, Integrated y LRA.
+- `Source/Core/AnalysisData.h`: estructuras de datos y estados de disponibilidad.
+- `Source/Core/SessionState.h/.cpp`: vistas, objetivos, ajustes, alertas e historial.
+- `Source/UI/Components/`: paneles de medición y controles.
 
 ## Compilación Windows VST3 x64
 
 Requisitos: Visual Studio 2022, CMake 3.22+ y conexión a Internet para descargar JUCE 8.0.6 mediante CMake FetchContent.
 
-El workflow `.github/workflows/windows.yml` compila directamente esta carpeta de fuentes (no el ZIP archivado) y genera el artefacto:
-
-`CRAY-LDR-Master-Analyzer-VST3-Windows-x64`
-
-Compilación local desde esta carpeta:
+El workflow `.github/workflows/windows.yml` compila las fuentes y genera el artefacto `CRAY-LDR-Master-Analyzer-VST3-Windows-x64`.
 
 ```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCRAY_BUILD_STANDALONE=OFF
 cmake --build build --config Release --target CrayLdrMasterAnalyzer_VST3 --parallel
 ```
 
-Salida esperada:
+Salida esperada: `build/CrayLdrMasterAnalyzer_artefacts/Release/VST3/`.
 
-`build/CrayLdrMasterAnalyzer_artefacts/Release/VST3/`
+## Validación pendiente antes de uso comercial como medidor de referencia
 
-## Pendiente antes de considerar el plugin terminado
+1. Comparar Integrated, Momentary y Short-Term contra un medidor EBU R128 / ITU-R BS.1770 y vectores oficiales a 44.1, 48, 88.2 y 96 kHz.
+2. Comparar True Peak 4x con secuencias de inter-sample peak conocidas.
+3. Comparar LRA con material EBU Tech 3342.
+4. Calibrar FFT con senos bin-centred/off-bin, ruido rosa y blanco.
+5. Probar silencio, dual-mono, hard-pan, polaridad invertida, cambios de sample rate, tamaños de bloque variables, reset y sesiones largas.
+6. Confirmar pass-through bit-identical con null test y comprobar estabilidad en FL Studio 26 y Cubase 13.
 
-1. Motor de loudness conforme a ITU-R BS.1770 / EBU R128: K-weighting, gating, Momentary, Short-Term, Integrated y LRA.
-2. Sample Peak y True Peak mediante reconstrucción/oversampling; separar dBFS y dBTP.
-3. RMS, crest factor y métricas de dinámica calculadas desde el audio real.
-4. Correlación L/R, balance, anchura, suma mono y vectorscopio calculados desde muestras reales.
-5. FFT real con escala logarítmica correcta, modos L/R y M/S, peak trace y freeze.
-6. Balance tonal derivado del espectro medido; referencias configurables y documentadas, no valores universales por género.
-7. Historial de lecturas real, hold coherente y persistencia completa de parámetros.
-8. Pruebas de carga, pass-through y traducción en FL Studio 26 y Cubase 13.
-
-**No anunciar ni utilizar esta versión como medidor de mastering fiable hasta completar la Fase 2 y validar las mediciones con señales de prueba conocidas.**
+**No tratar esta compilación como medidor certificado de mastering hasta superar esas pruebas.**
