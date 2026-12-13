@@ -20,7 +20,7 @@ This document distinguishes implemented live measurements from analysis modules 
 - The plug-in remains a strict pass-through; the analysis path must not alter program audio.
 - True Peak is an oversampled estimate. It must still be compared against trusted EBU/ITU reference files before being described as standards-validated.
 - The LUFS implementation is BS.1770-oriented, not yet certified. Validate filter response, gating, block alignment and output against reference vectors at 44.1, 48, 88.2 and 96 kHz.
-- FFT spectrum is connected to live input. Its level calibration and frequency response still require comparison with calibrated sine/noise references. Tonal balance, per-band stereo width and vectorscope trace remain pending.
+- FFT spectrum is connected to live input. Per-band RMS levels (20–120 Hz, 120 Hz–2 kHz, 2–7.5 kHz, 7.5–20 kHz), per-band Mid/Side energy ratios and a rolling vectorscope trace are now connected. These measurements still require calibrated reference validation.
 - LRA, Crest Factor and PSR are now connected to live measurements, but remain unvalidated against independent reference material.
 - Mono input is not currently supported by the real-time meter engine; the processor currently declares a stereo-only bus layout.
 

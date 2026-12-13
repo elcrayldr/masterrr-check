@@ -116,10 +116,31 @@ namespace CrayLdr
             snap.stereo.widthPercent = realtime.widthPercent;
             snap.stereo.monoLossDb = realtime.monoLossDb;
             snap.stereo.monoCompatible = realtime.correlation >= 0.0f;
-            snap.stereo.vectorPoints.clear(); // Vectorscope trace is a separate pending module.
-            snap.stereo.bandStereo.fill(0.0f);
-            snap.stereo.hasBandData = false;
+            snap.stereo.vectorPoints.clear();
+            if (realtime.vectorPointsCount > 1)
+            {
+                snap.stereo.vectorPoints.resize(static_cast<std::size_t>(realtime.vectorPointsCount));
+                for (int i = 0; i < realtime.vectorPointsCount; ++i)
+                    snap.stereo.vectorPoints[static_cast<std::size_t>(i)] = {
+                        realtime.vectorscopeX[static_cast<std::size_t>(i)],
+                        realtime.vectorscopeY[static_cast<std::size_t>(i)]
+                    };
+            }
+            snap.stereo.bandStereo = realtime.bandStereo;
+            snap.stereo.hasBandData = realtime.hasBandData;
             snap.stereo.hasValidData = true;
+            snap.tonal.hasValidData = realtime.hasBandData;
+            snap.tonal.hasLevelData = realtime.hasBandData;
+            snap.tonal.diagnosticBanner = realtime.hasBandData ? "RMS POR BANDAS · dBFS" : "ESPERANDO FFT";
+            static const char* tonalNames[4] = { "GRAVES", "MEDIOS", "M. ALTOS", "BRILLO" };
+            static const char* tonalRanges[4] = { "20–120 Hz", "120 Hz–2 kHz", "2–7.5 kHz", "7.5–20 kHz" };
+            for (std::size_t band = 0; band < 4; ++band)
+            {
+                snap.tonal.bands[band].name = tonalNames[band];
+                snap.tonal.bands[band].freqRange = tonalRanges[band];
+                snap.tonal.bands[band].levelDbfs = realtime.tonalBandDbfs[band];
+                snap.tonal.bands[band].status = realtime.hasBandData ? AlertSeverity::Ok : AlertSeverity::NoData;
+            }
             snap.spectrum.liveDbLR = realtime.spectrumLrDb;
             snap.spectrum.liveDbMid = realtime.spectrumMidDb;
             snap.spectrum.liveDbSide = realtime.spectrumSideDb;
@@ -155,14 +176,18 @@ namespace CrayLdr
         snap.peaks.hasValidData = realtime.hasData;
         snap.peaks.hasTruePeakData = realtime.hasData;
         snap.stereo.hasValidData = realtime.hasData;
-        snap.stereo.hasBandData = false;
-        snap.stereo.vectorPoints.clear();
-        snap.tonal.hasValidData = false;
-        snap.tonal.diagnosticBanner = "ANÁLISIS EN DESARROLLO";
-        for (auto& band : snap.tonal.bands)
+        snap.stereo.hasBandData = realtime.hasBandData;
+        if (!realtime.hasData) snap.stereo.vectorPoints.clear();
+        snap.tonal.hasValidData = realtime.hasBandData;
+        snap.tonal.hasLevelData = realtime.hasBandData;
+        if (!realtime.hasBandData)
         {
-            band.status = AlertSeverity::NoData;
-            band.deviationDb = 0.0f;
+            snap.tonal.diagnosticBanner = "ESPERANDO SEÑAL";
+            for (auto& band : snap.tonal.bands)
+            {
+                band.status = AlertSeverity::NoData;
+                band.levelDbfs = -100.0f;
+            }
         }
         snap.spectrum.hasValidData = realtime.hasSpectrumData;
         if (!realtime.hasSpectrumData)

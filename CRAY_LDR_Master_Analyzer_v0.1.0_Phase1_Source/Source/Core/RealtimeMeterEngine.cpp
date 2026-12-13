@@ -51,6 +51,15 @@ namespace CrayLdr
         samplesProcessed.store(0, std::memory_order_relaxed);
         hasData.store(false, std::memory_order_release);
         hasSpectrumData.store(false, std::memory_order_release);
+        hasBandData.store(false, std::memory_order_release);
+        for (std::size_t i = 0; i < 4; ++i)
+        {
+            tonalBandDbfs[i].store(-100.0f, std::memory_order_relaxed);
+            bandStereo[i].store(0.0f, std::memory_order_relaxed);
+        }
+        vectorWriteIndex.store(0, std::memory_order_relaxed);
+        vectorPointsWritten.store(0, std::memory_order_release);
+        vectorDecimationCounter = 0;
         spectrumWriteIndex = 0;
         spectrumSamplesSinceUpdate = 0;
         spectrumSamplesAccumulated = 0;
@@ -150,6 +159,38 @@ namespace CrayLdr
                 spectrumSideDb[index].store(20.0f * std::log10(juce::jmax(normaliserFloor, sideMagnitude)), std::memory_order_relaxed);
                 spectrumLrDb[index].store(20.0f * std::log10(juce::jmax(normaliserFloor, lrMagnitude)), std::memory_order_relaxed);
             }
+            // Integrated RMS energy by frequency band, plus Mid/Side energy ratio.
+            constexpr float bandLowHz[4]  = { 20.0f, 120.0f, 2000.0f, 7500.0f };
+            constexpr float bandHighHz[4] = { 120.0f, 2000.0f, 7500.0f, 20000.0f };
+            for (int band = 0; band < 4; ++band)
+            {
+                double leftPower = 0.0, rightPower = 0.0;
+                double midPower = 0.0, sidePower = 0.0;
+                for (int fftBin = 1; fftBin < spectrumFftSize / 2; ++fftBin)
+                {
+                    const float frequency = static_cast<float>(fftBin) * binHz;
+                    if (frequency < bandLowHz[band] || frequency >= bandHighHz[band])
+                        continue;
+                    const float l = spectrumLeftFftData[static_cast<std::size_t>(fftBin)] * amplitudeScale;
+                    const float r = spectrumRightFftData[static_cast<std::size_t>(fftBin)] * amplitudeScale;
+                    const float m = spectrumMidFftData[static_cast<std::size_t>(fftBin)] * amplitudeScale;
+                    const float side = spectrumSideFftData[static_cast<std::size_t>(fftBin)] * amplitudeScale;
+                    leftPower += static_cast<double>(l) * l;
+                    rightPower += static_cast<double>(r) * r;
+                    midPower += static_cast<double>(m) * m;
+                    sidePower += static_cast<double>(side) * side;
+                }
+
+                const double meanSquare = 0.25 * (leftPower + rightPower);
+                const float levelDb = meanSquare > 1.0e-20
+                    ? static_cast<float>(10.0 * std::log10(meanSquare)) : -100.0f;
+                const float stereoRatio = (midPower + sidePower) > 1.0e-20
+                    ? static_cast<float>(sidePower / (midPower + sidePower)) : 0.0f;
+                tonalBandDbfs[static_cast<std::size_t>(band)].store(levelDb, std::memory_order_relaxed);
+                bandStereo[static_cast<std::size_t>(band)].store(juce::jlimit(0.0f, 1.0f, stereoRatio),
+                                                                 std::memory_order_relaxed);
+            }
+            hasBandData.store(true, std::memory_order_release);
             hasSpectrumData.store(true, std::memory_order_release);
         }
     }
@@ -229,6 +270,18 @@ namespace CrayLdr
             sumMid += mid * mid;
             sumSide += side * side;
 
+            if (++vectorDecimationCounter >= vectorDecimation)
+            {
+                vectorDecimationCounter = 0;
+                const std::size_t write = vectorWriteIndex.load(std::memory_order_relaxed);
+                vectorX[write].store(juce::jlimit(-1.0f, 1.0f, static_cast<float>(side)), std::memory_order_relaxed);
+                vectorY[write].store(juce::jlimit(0.0f, 1.0f, std::abs(static_cast<float>(mid))), std::memory_order_relaxed);
+                vectorWriteIndex.store((write + 1) % static_cast<std::size_t>(vectorPointCount), std::memory_order_release);
+                const int written = vectorPointsWritten.load(std::memory_order_relaxed);
+                if (written < vectorPointCount)
+                    vectorPointsWritten.store(written + 1, std::memory_order_release);
+            }
+
             const bool nowClippingL = al >= kClipThreshold;
             const bool nowClippingR = ar >= kClipThreshold;
             if (nowClippingL && !wasClippingL) ++newClipEvents;
@@ -305,6 +358,24 @@ namespace CrayLdr
             s.spectrumSideDb[i] = spectrumSideDb[i].load(std::memory_order_relaxed);
         }
         s.hasSpectrumData = hasSpectrumData.load(std::memory_order_acquire);
+        for (std::size_t i = 0; i < 4; ++i)
+        {
+            s.tonalBandDbfs[i] = tonalBandDbfs[i].load(std::memory_order_relaxed);
+            s.bandStereo[i] = bandStereo[i].load(std::memory_order_relaxed);
+        }
+        s.hasBandData = hasBandData.load(std::memory_order_acquire);
+        const std::size_t vectorWrite = vectorWriteIndex.load(std::memory_order_acquire);
+        const int vectorCount = vectorPointsWritten.load(std::memory_order_acquire);
+        s.vectorPointsCount = vectorCount;
+        const std::size_t vectorStart = (vectorWrite + static_cast<std::size_t>(vectorPointCount - vectorCount))
+                                      % static_cast<std::size_t>(vectorPointCount);
+        for (int i = 0; i < vectorCount; ++i)
+        {
+            const std::size_t index = (vectorStart + static_cast<std::size_t>(i))
+                                    % static_cast<std::size_t>(vectorPointCount);
+            s.vectorscopeX[static_cast<std::size_t>(i)] = vectorX[index].load(std::memory_order_relaxed);
+            s.vectorscopeY[static_cast<std::size_t>(i)] = vectorY[index].load(std::memory_order_relaxed);
+        }
         s.loudness = loudnessMeter.readSnapshot();
         return s;
     }

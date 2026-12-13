@@ -45,7 +45,7 @@ namespace CrayLdr
             g.setColour(hasWarn ? Palette::borderAccent : Palette::border);
             g.drawRoundedRectangle(banner, 4.0f, 1.0f);
             g.setFont(CrayLookAndFeel::makeFont(9.5f, true));
-            g.setColour(hasWarn ? Palette::warnRed : Palette::okGreen);
+            g.setColour(hasWarn ? Palette::warnRed : (metrics.hasLevelData ? Palette::teal : Palette::textMuted));
             g.drawText(metrics.diagnosticBanner.empty() ? "SIN DATOS SUFICIENTES" : metrics.diagnosticBanner,
                        banner, juce::Justification::centred);
         }
@@ -65,7 +65,7 @@ namespace CrayLdr
             // Bottom labels
             auto bottomLabels = cell.removeFromBottom(isMinimal ? 16 : 38);
 
-            const juce::String valStr = metrics.hasValidData ? ((band.deviationDb >= 0.0f ? "+" : "") + juce::String(band.deviationDb, 1) + " dB") : "--.- dB";
+            const juce::String valStr = metrics.hasLevelData ? juce::String(band.levelDbfs, 1) + " dBFS" : "--.- dBFS";
             g.setFont(CrayLookAndFeel::makeFont(isMinimal ? 9.5f : 11.5f, true, true));
             g.setColour(Palette::textPrimary);
             g.drawText(valStr, bottomLabels.removeFromTop(16), juce::Justification::centred);
@@ -74,7 +74,7 @@ namespace CrayLdr
             {
                 g.setFont(CrayLookAndFeel::makeFont(8.0f, true));
                 g.setColour(Palette::textMuted);
-                g.drawText(metrics.hasValidData ? "VS REF" : "SIN DATOS", bottomLabels.removeFromTop(11), juce::Justification::centred);
+                g.drawText(metrics.hasLevelData ? "RMS BAND" : "SIN DATOS", bottomLabels.removeFromTop(11), juce::Justification::centred);
                 g.setFont(CrayLookAndFeel::makeFont(8.0f, false, true));
                 g.drawText(band.freqRange, bottomLabels, juce::Justification::centred);
             }
@@ -89,24 +89,19 @@ namespace CrayLdr
             const float midY = gauge.getCentreY();
             const float halfH = gauge.getHeight() * 0.5f;
 
-            // Tolerance zone box
-            const float tolNorm = juce::jlimit(0.15f, 0.7f, band.toleranceDb / 10.0f);
-            g.setColour(Palette::textSecondary.withAlpha(0.10f));
-            g.fillRect(gauge.getX() + 1.0f, midY - halfH * tolNorm, gauge.getWidth() - 2.0f, halfH * tolNorm * 2.0f);
-
-            // Deviation fill bar
-            if (metrics.hasValidData)
+            if (metrics.hasLevelData)
             {
-                const float norm = juce::jlimit(-1.0f, 1.0f, band.deviationDb / 10.0f);
-                const float barH = std::abs(norm) * (halfH - 2.0f);
-                const float by = norm >= 0.0f ? (midY - barH) : midY;
-                g.setColour(statusCol.withAlpha(0.88f));
+                const float norm = juce::jlimit(0.0f, 1.0f, (band.levelDbfs + 80.0f) / 80.0f);
+                const float barH = norm * (gauge.getHeight() - 4.0f);
+                const float by = gauge.getBottom() - 2.0f - barH;
+                g.setColour(Palette::teal.withAlpha(0.88f));
                 g.fillRoundedRectangle(gauge.getX() + 4.0f, by, gauge.getWidth() - 8.0f, barH, 1.5f);
             }
-
-            // Center reference line
-            g.setColour(Palette::textPrimary.withAlpha(0.75f));
-            g.fillRect(gauge.getX(), midY - 0.75f, gauge.getWidth(), 1.5f);
+            else
+            {
+                g.setColour(Palette::separator);
+                g.fillRect(gauge.getX(), midY - 0.75f, gauge.getWidth(), 1.5f);
+            }
         }
     }
 } // namespace CrayLdr

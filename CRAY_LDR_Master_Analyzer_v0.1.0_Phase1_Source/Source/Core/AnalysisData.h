@@ -111,7 +111,8 @@ namespace CrayLdr
         std::string name;       // GRAVES, MEDIOS, M. ALTOS, BRILLO
         std::string freqRange;  // e.g. "20–120 Hz"
         float deviationDb   = 0.0f;   // signed deviation relative to reference
-        float toleranceDb   = 3.0f;   // +/- allowed range
+        float toleranceDb   = 3.0f;
+        float levelDbfs = -100.0f;   // +/- allowed range
         AlertSeverity status = AlertSeverity::NoData;
     };
 
@@ -121,6 +122,7 @@ namespace CrayLdr
         std::array<TonalBandMetric, 4> bands;
         std::string diagnosticBanner; // e.g. "REVISAR GRAVES" or "BALANCE EN RANGO"
         bool hasValidData = false;
+        bool hasLevelData = false;
     };
 
     struct SpectrumMetrics

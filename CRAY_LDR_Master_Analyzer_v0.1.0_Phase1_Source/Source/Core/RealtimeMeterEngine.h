@@ -35,6 +35,12 @@ namespace CrayLdr
         std::array<float, 128> spectrumMidDb {};
         std::array<float, 128> spectrumSideDb {};
         bool hasSpectrumData = false;
+        std::array<float, 4> tonalBandDbfs {};
+        std::array<float, 4> bandStereo {};
+        bool hasBandData = false;
+        std::array<float, 256> vectorscopeX {};
+        std::array<float, 256> vectorscopeY {};
+        int vectorPointsCount = 0;
     };
 
     class RealtimeMeterEngine final
@@ -73,6 +79,8 @@ namespace CrayLdr
         static constexpr int spectrumFftSize = 1 << spectrumFftOrder;
         static constexpr int spectrumHopSize = 1024;
         static constexpr int spectrumBinCount = 128;
+        static constexpr int vectorPointCount = 256;
+        static constexpr int vectorDecimation = 64;
         juce::dsp::FFT spectrumFft { spectrumFftOrder };
         std::array<float, spectrumFftSize> spectrumLeftRing {};
         std::array<float, spectrumFftSize> spectrumRightRing {};
@@ -92,6 +100,14 @@ namespace CrayLdr
         int spectrumSamplesAccumulated = 0;
         float spectrumWindowSum = 1.0f;
         std::atomic<bool> hasSpectrumData { false };
+        std::array<std::atomic<float>, 4> tonalBandDbfs {};
+        std::array<std::atomic<float>, 4> bandStereo {};
+        std::atomic<bool> hasBandData { false };
+        std::array<std::atomic<float>, vectorPointCount> vectorX {};
+        std::array<std::atomic<float>, vectorPointCount> vectorY {};
+        std::atomic<std::size_t> vectorWriteIndex { 0 };
+        std::atomic<int> vectorPointsWritten { 0 };
+        int vectorDecimationCounter = 0;
         bool wasClippingL = false;
         bool wasClippingR = false;
     };
