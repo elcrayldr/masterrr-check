@@ -73,6 +73,7 @@ namespace CrayLdr
         std::atomic<float> rmsL { 0.0f }, rmsR { 0.0f }, rmsStereo { 0.0f };
         std::atomic<float> correlation { 0.0f }, balanceDb { 0.0f };
         std::atomic<float> widthPercent { 0.0f }, monoLossDb { 0.0f };
+        static constexpr int truePeakHistorySize = 30;
         std::atomic<float> crestFactorDb { -100.0f };
         std::atomic<bool> hasCrestFactorData { false };
         std::uint64_t crestWindowSamples = 1, crestSamplesAccum = 0;
@@ -94,7 +95,6 @@ namespace CrayLdr
         static constexpr int spectrumHopSize = 1024;
         static constexpr int spectrumBinCount = 128;
         static constexpr int vectorPointCount = 256;
-        static constexpr int truePeakHistorySize = 30;
         static constexpr int vectorDecimation = 64;
         juce::dsp::FFT spectrumFft { spectrumFftOrder };
         std::array<float, spectrumFftSize> spectrumLeftRing {};

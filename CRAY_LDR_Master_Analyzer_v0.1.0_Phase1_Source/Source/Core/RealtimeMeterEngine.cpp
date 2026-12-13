@@ -187,11 +187,11 @@ namespace CrayLdr
                     const float l = spectrumLeftFftData[static_cast<std::size_t>(fftBin)] * amplitudeScale;
                     const float r = spectrumRightFftData[static_cast<std::size_t>(fftBin)] * amplitudeScale;
                     const float m = spectrumMidFftData[static_cast<std::size_t>(fftBin)] * amplitudeScale;
-                    const float side = spectrumSideFftData[static_cast<std::size_t>(fftBin)] * amplitudeScale;
+                    const float sideBinMagnitude = spectrumSideFftData[static_cast<std::size_t>(fftBin)] * amplitudeScale;
                     leftPower += static_cast<double>(l) * l;
                     rightPower += static_cast<double>(r) * r;
                     midPower += static_cast<double>(m) * m;
-                    sidePower += static_cast<double>(side) * side;
+                    sidePower += static_cast<double>(sideBinMagnitude) * sideBinMagnitude;
                 }
 
                 const double meanSquare = 0.25 * (leftPower + rightPower);
@@ -250,7 +250,7 @@ namespace CrayLdr
                 juce::FloatVectorOperations::copy(truePeakInputBuffer.getWritePointer(channel),
                     buffer.getReadPointer(channel, truePeakOffset), chunk);
             juce::dsp::AudioBlock<float> inputBlock(truePeakInputBuffer);
-            auto chunkBlock = inputBlock.getSubBlock(0, static_cast<std::size_t>(chunk));
+            auto chunkBlock = inputBlock.getSubBlock(0, chunk);
             auto oversampled = truePeakOversampler.processSamplesUp(chunkBlock);
             float chunkTruePeakL = 0.0f, chunkTruePeakR = 0.0f;
             for (std::size_t sample = 0; sample < oversampled.getNumSamples(); ++sample)
