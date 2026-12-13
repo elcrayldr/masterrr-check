@@ -85,8 +85,31 @@ namespace CrayLdr
     void CrayLdrMasterAnalyzerEditor::syncAllComponents()
     {
         auto& state = processor.getSessionState();
-        const auto& snap = processor.getLatestSnapshot();
+        auto snap = processor.getLatestSnapshot();
+        const auto realtime = processor.getRealtimeMeterSnapshot();
         const auto mode = state.getViewMode();
+
+        // Phase 2 partial live feed: these fields are measured from the actual
+        // input buffer. Remaining metrics stay explicitly marked as DEMO.
+        if (realtime.hasData)
+        {
+            snap.peaks.samplePeakL = realtime.samplePeakLDb;
+            snap.peaks.samplePeakR = realtime.samplePeakRDb;
+            snap.peaks.samplePeakMax = juce::jmax(realtime.samplePeakLDb, realtime.samplePeakRDb);
+            snap.peaks.peakHoldL = juce::jmax(snap.peaks.peakHoldL, realtime.samplePeakLDb);
+            snap.peaks.peakHoldR = juce::jmax(snap.peaks.peakHoldR, realtime.samplePeakRDb);
+            snap.peaks.clipCount = static_cast<int>(juce::jmin<std::uint64_t>(realtime.clipEvents, 2147483647u));
+            snap.peaks.isClipping = realtime.clipEvents > 0;
+            snap.peaks.hasValidData = true;
+
+            snap.loudness.rmsDb = realtime.rmsStereoDb;
+            snap.stereo.correlation = realtime.correlation;
+            snap.stereo.balanceDb = realtime.balanceDb;
+            snap.stereo.widthPercent = realtime.widthPercent;
+            snap.stereo.monoLossDb = realtime.monoLossDb;
+            snap.stereo.monoCompatible = realtime.correlation >= 0.0f;
+            snap.stereo.hasValidData = true;
+        }
 
         headerBar.syncFromState(state, snap.isSimulated);
         loudnessPanel.setData(snap.loudness, state.getActiveTarget(), mode);
@@ -137,7 +160,7 @@ namespace CrayLdr
             g.setFont(CrayLookAndFeel::makeFont(10.0f, false, true));
             g.setColour(Palette::textSecondary);
             const auto& snap = processor.getLatestSnapshot();
-            g.drawText("LUFS I: " + juce::String(snap.loudness.integratedLufs, 1)
+            g.drawText("LUFS I (DEMO): " + juce::String(snap.loudness.integratedLufs, 1)
                        + "  |  TP MAX: " + juce::String(snap.peaks.truePeakHoldMax, 1) + " dBTP"
                        + "  |  CORR: " + juce::String(snap.stereo.correlation, 2)
                        + "  |  CLIPS: " + juce::String(snap.peaks.clipCount),
