@@ -78,7 +78,7 @@ namespace CrayLdr
             CrayLookAndFeel::drawPanelCard(g, b, metrics.isClipping, 6.0f);
 
         auto area = getLocalBounds().reduced(14, 10);
-        const bool tpOver = metrics.hasValidData && metrics.truePeakMax > activeTarget.truePeakLimitDb;
+        const bool tpOver = metrics.hasTruePeakData && metrics.truePeakMax > activeTarget.truePeakLimitDb;
 
         if (viewMode == ViewMode::Minimal)
         {
@@ -98,7 +98,7 @@ namespace CrayLdr
 
             g.setFont(CrayLookAndFeel::makeFont(24.0f, true, true));
             g.setColour(tpOver ? Palette::warnRed : Palette::textPrimary);
-            g.drawText(metrics.hasValidData ? juce::String(metrics.truePeakMax, 1) : "--.-",
+            g.drawText(metrics.hasTruePeakData ? juce::String(metrics.truePeakMax, 1) : "--.-",
                        row.removeFromTop(30), juce::Justification::centredLeft);
             g.setFont(CrayLookAndFeel::makeFont(9.0f, false));
             g.setColour(Palette::textSecondary);
@@ -128,7 +128,7 @@ namespace CrayLdr
         g.drawText("TRUE PEAK", numRow.removeFromTop(12), juce::Justification::centredLeft);
         g.setFont(CrayLookAndFeel::makeFont(22.0f, true, true));
         g.setColour(tpOver ? Palette::warnRed : Palette::cyan);
-        g.drawText(metrics.hasValidData ? juce::String(metrics.truePeakMax, 1) : "--.-",
+        g.drawText(metrics.hasTruePeakData ? juce::String(metrics.truePeakMax, 1) : "--.-",
                    numRow.removeFromLeft(64), juce::Justification::centredLeft);
         g.setFont(CrayLookAndFeel::makeFont(9.5f, false));
         g.setColour(Palette::textMuted);
@@ -186,6 +186,6 @@ namespace CrayLdr
         g.drawText("TP HOLD", holdCol.removeFromTop(14), juce::Justification::centredLeft);
         g.setFont(CrayLookAndFeel::makeFont(11.0f, true, true));
         g.setColour(tpOver ? Palette::warnRed : Palette::cyan);
-        g.drawText(juce::String(metrics.truePeakHoldMax, 1) + " dBTP", holdCol.removeFromTop(18), juce::Justification::centredLeft);
+        g.drawText(metrics.hasTruePeakData ? juce::String(metrics.truePeakHoldMax, 1) + " dBTP" : "--.- dBTP", holdCol.removeFromTop(18), juce::Justification::centredLeft);
     }
 } // namespace CrayLdr
