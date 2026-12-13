@@ -10,9 +10,9 @@ namespace CrayLdr
     {
     }
 
-    void CrayLdrMasterAnalyzerProcessor::prepareToPlay(double, int)
+    void CrayLdrMasterAnalyzerProcessor::prepareToPlay(double sampleRate, int)
     {
-        // Phase 1: strictly pass-through analyzer; no DSP state required yet.
+        meterEngine.prepare(sampleRate);
     }
 
     void CrayLdrMasterAnalyzerProcessor::releaseResources()
@@ -31,7 +31,7 @@ namespace CrayLdr
         juce::ScopedNoDenormals noDenormals;
         juce::ignoreUnused(midiMessages);
 
-        // STRICT PASS-THROUGH: Do not alter audio in any way.
+        // Analysis reads input samples only; the audio signal remains untouched.\n        meterEngine.processBlock(buffer);\n\n        // STRICT PASS-THROUGH: Do not alter audio in any way.
         const auto totalNumInputChannels  = getTotalNumInputChannels();
         const auto totalNumOutputChannels = getTotalNumOutputChannels();
         for (auto i = totalNumInputChannels; i < totalNumOutputChannels; ++i)
@@ -79,6 +79,7 @@ namespace CrayLdr
     {
         sessionState.resetSession();
         demoGenerator.reset();
+        meterEngine.reset();
     }
 
     juce::AudioProcessorEditor* CrayLdrMasterAnalyzerProcessor::createEditor()
