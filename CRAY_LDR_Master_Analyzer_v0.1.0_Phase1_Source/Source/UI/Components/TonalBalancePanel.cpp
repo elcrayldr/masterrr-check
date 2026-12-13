@@ -65,7 +65,7 @@ namespace CrayLdr
             // Bottom labels
             auto bottomLabels = cell.removeFromBottom(isMinimal ? 16 : 38);
 
-            const juce::String valStr = (band.deviationDb >= 0.0f ? "+" : "") + juce::String(band.deviationDb, 1) + " dB";
+            const juce::String valStr = metrics.hasValidData ? ((band.deviationDb >= 0.0f ? "+" : "") + juce::String(band.deviationDb, 1) + " dB") : "--.- dB";
             g.setFont(CrayLookAndFeel::makeFont(isMinimal ? 9.5f : 11.5f, true, true));
             g.setColour(Palette::textPrimary);
             g.drawText(valStr, bottomLabels.removeFromTop(16), juce::Justification::centred);
@@ -74,7 +74,7 @@ namespace CrayLdr
             {
                 g.setFont(CrayLookAndFeel::makeFont(8.0f, true));
                 g.setColour(Palette::textMuted);
-                g.drawText("VS REF", bottomLabels.removeFromTop(11), juce::Justification::centred);
+                g.drawText(metrics.hasValidData ? "VS REF" : "SIN DATOS", bottomLabels.removeFromTop(11), juce::Justification::centred);
                 g.setFont(CrayLookAndFeel::makeFont(8.0f, false, true));
                 g.drawText(band.freqRange, bottomLabels, juce::Justification::centred);
             }
