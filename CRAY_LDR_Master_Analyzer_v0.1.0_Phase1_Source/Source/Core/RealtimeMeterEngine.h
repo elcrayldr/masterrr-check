@@ -12,6 +12,8 @@ namespace CrayLdr
     {
         float samplePeakLDb = -100.0f;
         float samplePeakRDb = -100.0f;
+        float peakHoldLDb = -100.0f;
+        float peakHoldRDb = -100.0f;
         float rmsLDb = -100.0f;
         float rmsRDb = -100.0f;
         float rmsStereoDb = -100.0f;
@@ -36,7 +38,8 @@ namespace CrayLdr
         static float toDb(float linear) noexcept;
         static void storePeak(std::atomic<float>& destination, float value) noexcept;
 
-        std::atomic<float> peakL { 0.0f }, peakR { 0.0f }; // block peaks (current)\n        std::atomic<float> peakHoldL { 0.0f }, peakHoldR { 0.0f };
+        std::atomic<float> peakL { 0.0f }, peakR { 0.0f }; // current block peaks
+        std::atomic<float> peakHoldL { 0.0f }, peakHoldR { 0.0f };
         std::atomic<float> rmsL { 0.0f }, rmsR { 0.0f }, rmsStereo { 0.0f };
         std::atomic<float> correlation { 0.0f }, balanceDb { 0.0f };
         std::atomic<float> widthPercent { 0.0f }, monoLossDb { 0.0f };
