@@ -141,7 +141,6 @@ namespace CrayLdr
 
     struct AnalysisSnapshot
     {
-        bool isSimulated = false; // Live DSP only; synthetic demo readings are not used
         double sampleRate = 48000.0;
         LoudnessMetrics     loudness;
         PeakMetrics         peaks;

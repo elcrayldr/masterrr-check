@@ -67,10 +67,9 @@ namespace CrayLdr
         addAndMakeVisible(btn);
     }
 
-    void HeaderBar::syncFromState(const SessionState& state, bool isSimulated)
+    void HeaderBar::syncFromState(const SessionState& state)
     {
         activeView = state.getViewMode();
-        showingDemoBadge = isSimulated;
 
         presetBox.setSelectedId(state.getPresetIndex() + 1, juce::dontSendNotification);
         minimalBtn.setToggleState(activeView == ViewMode::Minimal, juce::dontSendNotification);
@@ -107,18 +106,6 @@ namespace CrayLdr
         g.setFont(CrayLookAndFeel::makeFont(12.5f, true, false));
         g.setColour(Palette::textPrimary);
         g.drawText("MASTER ANALYZER", 120, y, 160, h, juce::Justification::centredLeft, false);
-
-        if (showingDemoBadge)
-        {
-            auto badge = juce::Rectangle<float>(278.0f, (h - 16.0f) * 0.5f, 44.0f, 16.0f);
-            g.setColour(Palette::amber.withAlpha(0.14f));
-            g.fillRoundedRectangle(badge, 3.0f);
-            g.setColour(Palette::amber.withAlpha(0.65f));
-            g.drawRoundedRectangle(badge, 3.0f, 1.0f);
-            g.setFont(CrayLookAndFeel::makeFont(8.5f, true, true));
-            g.setColour(Palette::amber);
-            g.drawText("DEMO", badge, juce::Justification::centred, false);
-        }
 
         // Active red underline indicator below selected view tab
         juce::Rectangle<int> activeRect;

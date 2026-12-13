@@ -164,7 +164,7 @@ namespace CrayLdr
                 snap.alerts.push_back({ "LOUDNESS", "LOUDNESS", "El Short-Term está fuera de la tolerancia configurada.", AlertSeverity::Warning });
         }
 
-        // Hide modules that still contain demo-only values instead of presenting them as measurements.
+        // Keep modules without a live source unavailable instead of presenting placeholder values.
         if (!realtime.hasData)
         {
             snap.loudness.hasValidData = false;
@@ -201,7 +201,6 @@ namespace CrayLdr
             snap.spectrum.liveDbSide.fill(-100.0f);
         }
 
-        snap.isSimulated = false; // No synthetic readings are exposed in the live analysis UI.
 
         // HOLD freezes the displayed measurement snapshot, not the audio pass-through.
         // If HOLD is enabled before playback, capture the first valid live frame.
@@ -220,7 +219,7 @@ namespace CrayLdr
             hasHeldSnapshot = false;
         }
 
-        headerBar.syncFromState(state, snap.isSimulated);
+        headerBar.syncFromState(state);
         loudnessPanel.setData(snap.loudness, state.getActiveTarget(), mode);
         peaksPanel.setData(snap.peaks, state.getActiveTarget(), mode);
         stereoPanel.setData(snap.stereo, state.isMonoCheckEnabled(), mode);
