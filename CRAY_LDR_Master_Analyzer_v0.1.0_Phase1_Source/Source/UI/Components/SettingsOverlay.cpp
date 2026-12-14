@@ -5,7 +5,7 @@ namespace CrayLdr
 {
     SettingsOverlay::SettingsOverlay(Callbacks cb) : callbacks(std::move(cb))
     {
-        titleLabel.setText("CONFIGURACION DE OBJETIVOS Y AVISOS", juce::dontSendNotification);
+        titleLabel.setText("CONFIGURACIÓN DE OBJETIVOS Y AVISOS", juce::dontSendNotification);
         titleLabel.setFont(CrayLookAndFeel::makeFont(12.0f, true));
         titleLabel.setColour(juce::Label::textColourId, Palette::textPrimary);
         addAndMakeVisible(titleLabel);
@@ -37,9 +37,13 @@ namespace CrayLdr
             addAndMakeVisible(s);
         };
 
-        setupSlider(targetLufsLabel, "OBJETIVO LUFS", targetLufsSlider, -24.0, -4.0, 0.5, " LUFS");
+        setupSlider(targetLufsLabel, "META LUFS I", targetLufsSlider, -24.0, -4.0, 0.5, " LUFS");
         setupSlider(tolLabel,        "TOLERANCIA",    tolSlider,         0.2,  3.0, 0.1, " LU");
         setupSlider(tpLimitLabel,    "LIMITE TRUE PEAK", tpLimitSlider, -3.0,  0.0, 0.1, " dBTP");
+        targetLufsSlider.setTooltip("Meta de loudness integrado del tema completo (LUFS I). Short-Term y Momentary no se comparan con esta meta.");
+        tolSlider.setTooltip("Margen permitido alrededor de la meta LUFS I.");
+        tpLimitSlider.setTooltip("Techo máximo de True Peak estimado. El valor final debe conservar margen para la codificación.");
+
 
         auto setupToggle = [this](juce::ToggleButton& tb)
         {
