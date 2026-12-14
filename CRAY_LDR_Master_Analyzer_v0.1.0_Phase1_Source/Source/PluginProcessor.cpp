@@ -31,8 +31,17 @@ namespace CrayLdr
         juce::ScopedNoDenormals noDenormals;
         juce::ignoreUnused(midiMessages);
 
-        // Analysis reads input samples only; the audio signal remains untouched.
-        meterEngine.processBlock(buffer);
+        // Measure only while the host transport is running. When playback stops,
+        // the last completed estimate remains on screen instead of drifting on silence.
+        bool transportIsPlaying = true; // Fallback for hosts that do not expose playhead state.
+        if (auto* playHead = getPlayHead())
+        {
+            const auto position = playHead->getPosition();
+            if (position.hasValue())
+                transportIsPlaying = position->getIsPlaying();
+        }
+        if (transportIsPlaying)
+            meterEngine.processBlock(buffer);
 
         // STRICT PASS-THROUGH: Do not alter audio in any way.
         const auto totalNumInputChannels  = getTotalNumInputChannels();
