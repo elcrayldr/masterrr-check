@@ -2,6 +2,7 @@
 
 #include <JuceHeader.h>
 #include <atomic>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -49,9 +50,13 @@ namespace CrayLdr
         Biquad shelfL, shelfR, highPassL, highPassR;
         std::vector<double> momentaryRing, shortTermRing, integratedBlocks;
         std::vector<float> lraHistory;
+        static constexpr std::size_t lraHistogramBinCount = 1001;
+        std::array<std::uint32_t, lraHistogramBinCount> lraHistogram {};
+        double lraAbsoluteEnergySum = 0.0;
+        std::size_t lraAbsoluteCount = 0;
         std::size_t momentaryIndex = 0, shortTermIndex = 0, integratedWrite = 0;
         std::size_t integratedCount = 0;
-        std::size_t lraWrite = 0, lraCount = 0, lraHopCounter = 0;
+        std::size_t lraWrite = 0, lraCount = 0;
         std::size_t momentaryWindow = 19200, shortTermWindow = 144000;
         std::size_t hopSamples = 4800, samplesSinceHop = 0;
         std::uint64_t totalSamples = 0;

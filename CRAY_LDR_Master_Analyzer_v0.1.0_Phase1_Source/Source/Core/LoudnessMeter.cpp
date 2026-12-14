@@ -30,33 +30,35 @@ namespace CrayLdr
     LoudnessMeter::Biquad LoudnessMeter::makeHighShelf(double fs, double frequency,
                                                         double gainDb, double q) noexcept
     {
+        // ITU-R BS.1770 K-weighting shelf, derived from the analogue prototype
+        // using the pre-warped bilinear transform. The RBJ cookbook shelf is not
+        // coefficient-equivalent to the normative BS.1770 filter.
         Biquad c;
-        const double a = std::pow(10.0, gainDb / 40.0);
-        const double w0 = 2.0 * kPi * frequency / fs;
-        const double cs = std::cos(w0), sn = std::sin(w0);
-        const double alpha = sn / (2.0 * q);
-        const double twoRootAAlpha = 2.0 * std::sqrt(a) * alpha;
-        const double a0 = (a + 1.0) - (a - 1.0) * cs + twoRootAAlpha;
-        c.b0 = a * ((a + 1.0) + (a - 1.0) * cs + twoRootAAlpha) / a0;
-        c.b1 = -2.0 * a * ((a - 1.0) + (a + 1.0) * cs) / a0;
-        c.b2 = a * ((a + 1.0) + (a - 1.0) * cs - twoRootAAlpha) / a0;
-        c.a1 = 2.0 * ((a - 1.0) - (a + 1.0) * cs) / a0;
-        c.a2 = ((a + 1.0) - (a - 1.0) * cs - twoRootAAlpha) / a0;
+        const double k = std::tan(kPi * frequency / fs);
+        const double vh = std::pow(10.0, gainDb / 20.0);
+        constexpr double vbExponent = 0.4996667741545416;
+        const double vb = std::pow(vh, vbExponent);
+        const double a0 = 1.0 + k / q + k * k;
+        c.b0 = (vh + vb * k / q + k * k) / a0;
+        c.b1 = 2.0 * (k * k - vh) / a0;
+        c.b2 = (vh - vb * k / q + k * k) / a0;
+        c.a1 = 2.0 * (k * k - 1.0) / a0;
+        c.a2 = (1.0 - k / q + k * k) / a0;
         return c;
     }
 
     LoudnessMeter::Biquad LoudnessMeter::makeHighPass(double fs, double frequency, double q) noexcept
     {
+        // ITU-R BS.1770 RLB stage. The numerator is (1 - z^-1)^2;
+        // the bilinear transform determines only the denominator coefficients.
         Biquad c;
-        const double w0 = 2.0 * kPi * frequency / fs;
-        const double cs = std::cos(w0), sn = std::sin(w0);
-        const double alpha = sn / (2.0 * q);
-        const double a0 = 1.0 + alpha;
-        c.b0 = (1.0 + cs) * 0.5 / a0;
-        c.b1 = -(1.0 + cs) / a0;
-        c.b2 = (1.0 + cs) * 0.5 / a0;
-        c.a1 = -2.0 * cs / a0;
-        c.a2 = (1.0 - alpha) / a0;
+        const double k = std::tan(kPi * frequency / fs);
+        const double a0 = 1.0 + k / q + k * k;
+        c.b0 = 1.0;
+        c.b1 = -2.0;
+        c.b2 = 1.0;
+        c.a1 = 2.0 * (k * k - 1.0) / a0;
+        c.a2 = (1.0 - k / q + k * k) / a0;
         return c;
     }
 
@@ -78,7 +80,7 @@ namespace CrayLdr
         momentaryRing.assign(momentaryWindow, 0.0);
         shortTermRing.assign(shortTermWindow, 0.0);
         integratedBlocks.assign(kIntegratedHistoryBlocks, 0.0);
-        lraHistory.assign(3600, -100.0f); // 60 minutes of 1-second Short-Term observations
+        lraHistory.assign(36000, -100.0f); // 60 minutes of 10 Hz Short-Term observations
         resetState();
     }
 
@@ -93,7 +95,9 @@ namespace CrayLdr
         // Ring contents are invalidated by resetting the counters; avoid clearing
         // megabytes of history on the audio thread when the user presses RESET.
         momentaryIndex = shortTermIndex = integratedWrite = integratedCount = 0;
-        lraWrite = lraCount = lraHopCounter = 0;
+        lraWrite = lraCount = lraAbsoluteCount = 0;
+        lraHistogram.fill(0);
+        lraAbsoluteEnergySum = 0.0;
         samplesSinceHop = 0;
         totalSamples = 0;
         momentaryEnergySum = shortTermEnergySum = 0.0;
@@ -169,11 +173,8 @@ namespace CrayLdr
                     const float shortTermValue = energyToLufs(e3s);
                     shortTermLufs.store(shortTermValue, std::memory_order_relaxed);
                     hasShortTerm.store(true, std::memory_order_release);
-                    if (++lraHopCounter >= 10)
-                    {
-                        lraHopCounter = 0;
-                        updateLra(shortTermValue);
-                    }
+                    // EBU Tech 3342 requires at least 10 Hz LRA observations.
+                    updateLra(shortTermValue);
                 }
             }
         }
@@ -219,48 +220,65 @@ namespace CrayLdr
         if (lraHistory.empty() || !std::isfinite(shortTermLufsValue))
             return;
 
-        lraHistory[lraWrite] = shortTermLufsValue;
-        lraWrite = (lraWrite + 1) % lraHistory.size();
-        lraCount = std::min(lraCount + 1, lraHistory.size());
+        constexpr double absoluteGateLufs = -70.0;
+        constexpr double maximumHistogramLufs = 30.0;
+        constexpr double histogramResolution = 0.1;
 
-        // EBU Tech 3342: 3-second Short-Term observations at 1-second intervals,
-        // absolute gate -70 LUFS, relative gate -20 LU, then P95 - P10.
-        double absoluteEnergySum = 0.0;
-        std::size_t absoluteCount = 0;
-        for (std::size_t i = 0; i < lraCount; ++i)
+        const auto histogramBin = [](float value) noexcept
         {
-            const double value = static_cast<double>(lraHistory[i]);
-            if (value >= -70.0)
+            const float clamped = juce::jlimit(-70.0f, 30.0f, value);
+            const int bin = juce::jlimit(0, 1000,
+                static_cast<int>(std::lround((clamped + 70.0f) * 10.0f)));
+            return static_cast<std::size_t>(bin);
+        };
+
+        // Maintain the absolute-gated energy and 0.1 LU histogram incrementally.
+        // This avoids scanning and exponentiating the entire 60-minute history
+        // ten times per second on the audio thread.
+        if (lraCount == lraHistory.size())
+        {
+            const float expired = lraHistory[lraWrite];
+            if (expired >= absoluteGateLufs)
             {
-                absoluteEnergySum += std::pow(10.0, (value + 0.691) / 10.0);
-                ++absoluteCount;
+                const auto bin = histogramBin(expired);
+                if (lraHistogram[bin] > 0)
+                    --lraHistogram[bin];
+                lraAbsoluteEnergySum -= std::pow(10.0, (static_cast<double>(expired) + 0.691) / 10.0);
+                if (lraAbsoluteCount > 0)
+                    --lraAbsoluteCount;
             }
         }
+        else
+        {
+            ++lraCount;
+        }
 
-        if (absoluteCount < 2)
+        lraHistory[lraWrite] = shortTermLufsValue;
+        lraWrite = (lraWrite + 1) % lraHistory.size();
+
+        if (shortTermLufsValue >= absoluteGateLufs)
+        {
+            ++lraHistogram[histogramBin(shortTermLufsValue)];
+            lraAbsoluteEnergySum += std::pow(10.0, (static_cast<double>(shortTermLufsValue) + 0.691) / 10.0);
+            ++lraAbsoluteCount;
+        }
+
+        if (lraAbsoluteCount < 2 || lraAbsoluteEnergySum <= 0.0)
         {
             hasLra.store(false, std::memory_order_release);
             return;
         }
 
-        const double meanEnergy = absoluteEnergySum / static_cast<double>(absoluteCount);
-        const double relativeGateLufs = energyToLufs(meanEnergy) - 20.0;
-        const double gate = std::max(-70.0, relativeGateLufs);
+        const double absoluteGatedLufs =
+            energyToLufs(lraAbsoluteEnergySum / static_cast<double>(lraAbsoluteCount));
+        const double relativeGateLufs = absoluteGatedLufs - 20.0;
+        const double gate = std::max(absoluteGateLufs, relativeGateLufs);
+        const int firstBin = juce::jlimit(0, 1001,
+            static_cast<int>(std::ceil((gate - absoluteGateLufs) / histogramResolution)));
 
-        // 0.1 LU histogram avoids sorting or allocating in the audio callback.
-        constexpr int binCount = 1001;
-        std::array<unsigned int, binCount> histogram {};
         std::size_t gatedCount = 0;
-        for (std::size_t i = 0; i < lraCount; ++i)
-        {
-            const double value = static_cast<double>(lraHistory[i]);
-            if (value < gate || value > 30.0)
-                continue;
-            const int bin = juce::jlimit(0, binCount - 1,
-                static_cast<int>(std::lround((value + 70.0) * 10.0)));
-            ++histogram[static_cast<std::size_t>(bin)];
-            ++gatedCount;
-        }
+        for (int i = firstBin; i < static_cast<int>(lraHistogramBinCount); ++i)
+            gatedCount += lraHistogram[static_cast<std::size_t>(i)];
 
         if (gatedCount < 2)
         {
@@ -268,18 +286,18 @@ namespace CrayLdr
             return;
         }
 
-        auto percentile = [&histogram, gatedCount](double fraction) noexcept
+        const auto percentile = [this, gatedCount, firstBin](double fraction) noexcept
         {
             const std::size_t target = static_cast<std::size_t>(
                 std::ceil(fraction * static_cast<double>(gatedCount)));
             std::size_t cumulative = 0;
-            for (std::size_t i = 0; i < histogram.size(); ++i)
+            for (int i = firstBin; i < static_cast<int>(lraHistogramBinCount); ++i)
             {
-                cumulative += histogram[i];
+                cumulative += lraHistogram[static_cast<std::size_t>(i)];
                 if (cumulative >= target)
                     return -70.0 + static_cast<double>(i) * 0.1;
             }
-            return 30.0;
+            return maximumHistogramLufs;
         };
 
         const double p10 = percentile(0.10);

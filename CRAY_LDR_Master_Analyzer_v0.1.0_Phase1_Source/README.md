@@ -8,7 +8,7 @@ Plugin VST3 de medición y análisis para mastering. **Estado: motor DSP en tiem
 - **True Peak L/R:** estimación mediante sobremuestreo FIR 4x, en dBTP, con lectura de bloque y hold.
 - **RMS L/R y estéreo:** energía de las muestras del bloque actual.
 - **Loudness K-weighted:** Momentary (400 ms), Short-Term (3 s) e Integrated, con bloques de 400 ms y salto de 100 ms; gating absoluto -70 LUFS y relativo -10 LU.
-- **LRA:** estimación a partir de observaciones Short-Term de 3 s cada 1 s, con gating -70 LUFS / -20 LU y percentiles P95-P10.
+- **LRA:** observaciones Short-Term de 3 s a 10 Hz, con gating -70 LUFS / -20 LU y percentiles P95-P10; histograma incremental de 0,1 LU para evitar escaneos largos en el hilo de audio.
 - **Crest Factor:** Sample Peak menos RMS estéreo calculados sobre la misma ventana fija de 400 ms.
 - **PSR:** máximo True Peak de la ventana móvil de 3 s menos Short-Term LUFS de 3 s. No es PLR (True Peak menos Integrated LUFS).
 - **Estéreo:** correlación L/R, balance, anchura Mid/Side, pérdida al sumar a mono y traza de vectorscopio.
@@ -23,7 +23,7 @@ Plugin VST3 de medición y análisis para mastering. **Estado: motor DSP en tiem
 
 - El audio permanece en **pass-through**: el análisis lee la señal, no aplica EQ, dinámica, ganancia ni limitación.
 - La entrada/salida declarada es estéreo. Mono y configuraciones multicanal no están soportados todavía.
-- True Peak 4x, LUFS, LRA, FFT, bandas y PSR están implementados, pero **no se declaran conformes ni certificados** hasta validarlos contra vectores de referencia EBU/ITU independientes.
+- El filtro K-weighting se deriva mediante la transformación bilineal de la formulación ITU-R BS.1770; se han añadido pruebas de calibración EBU Tech 3341 y cuatro señales mínimas LRA de EBU Tech 3342. Esto es validación automatizada parcial, no certificación completa.
 - Las bandas RMS no sustituyen una referencia tonal. La interfaz las identifica como niveles por bandas para no presentar una comparación inexistente.
 - La curva de referencia y los avisos tonales están desactivados hasta incorporar una curva de referencia real.
 - El aviso de riesgo mono se dispara por pérdida de suma mono superior a 6 dB; la correlación tiene su propio umbral configurable.
@@ -63,7 +63,7 @@ Salida esperada: `build/CrayLdrMasterAnalyzer_artefacts/Release/VST3/`.
 
 1. Comparar Integrated, Momentary y Short-Term contra un medidor EBU R128 / ITU-R BS.1770 y vectores oficiales a 44.1, 48, 88.2 y 96 kHz.
 2. Comparar True Peak 4x con secuencias de inter-sample peak conocidas.
-3. Comparar LRA con material EBU Tech 3342.
+3. Ejecutar el conjunto completo de archivos EBU Loudness Test Set v5.0; los cuatro tonos mínimos Tech 3342 ya están incluidos como pruebas sintetizadas.
 4. Calibrar FFT con senos bin-centred/off-bin, ruido rosa y blanco.
 5. Probar silencio, dual-mono, hard-pan, polaridad invertida, cambios de sample rate, tamaños de bloque variables, reset y sesiones largas.
 6. Confirmar pass-through bit-identical con null test y comprobar estabilidad en FL Studio 26 y Cubase 13.

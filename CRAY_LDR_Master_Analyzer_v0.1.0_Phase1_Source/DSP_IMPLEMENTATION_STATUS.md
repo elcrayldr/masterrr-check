@@ -10,7 +10,7 @@ This status separates live-connected measurements from independent standards val
 - Clipping event transitions at 0.999 linear (approximately -0.01 dBFS).
 - Stereo correlation, L/R balance, Mid/Side width estimate, stereo-to-mono level difference and rolling vectorscope trace.
 - K-weighted Momentary (400 ms), Short-Term (3 s) and Integrated loudness. Momentary/Integrated blocks are 400 ms with 100 ms hop; absolute gate -70 LUFS and relative gate -10 LU.
-- LRA from 3-second Short-Term observations sampled every 1 second, with -70 LUFS absolute gate, -20 LU relative gate and P95-P10 histogram estimate.
+- LRA from 3-second Short-Term observations sampled at 10 Hz (minimum required by EBU Tech 3342), with -70 LUFS absolute gate, -20 LU relative gate and P95-P10 percentiles. A rolling 0.1 LU histogram updates incrementally to avoid full-history scans in the audio callback.
 - Crest Factor from maximum Sample Peak minus stereo RMS over the same fixed 400 ms window.
 - PSR from maximum True Peak over the trailing 3-second window minus Short-Term LUFS from the corresponding 3-second interval. This is not PLR (True Peak minus Integrated LUFS).
 - Real-time 4096-point Hann FFT, 1024-sample hop and 128 logarithmically spaced bands. L/R and Mid/Side data are exposed to the UI.
@@ -28,9 +28,16 @@ This status separates live-connected measurements from independent standards val
 - The four RMS bands are not a calibrated tonal-balance curve. No genre/reference curve is currently applied; UI labels these as measured band levels. Reference controls and tonal alerts remain disabled until a real reference curve exists.
 - Integrated and LRA history buffers are currently limited to 60 minutes.
 - True Peak is an oversampled estimate, not yet validated against official EBU/ITU test vectors.
-- The LUFS implementation is BS.1770-oriented, not certified. Validate filter response, gating, block alignment and output against reference vectors at 44.1, 48, 88.2 and 96 kHz.
+- Automated calibration tests now cover EBU Tech 3341 stereo 1 kHz / -23 dBFS tone at 48 kHz for Momentary, Short-Term and Integrated (±0.1 LU), plus 44.1 and 96 kHz Integrated recalibration. These do not replace the complete EBU Loudness Test Set v5.0.
 - LRA, Crest Factor, PSR, FFT amplitude calibration and band levels remain unvalidated against independent reference material.
 - Build success is not proof of bit-identical pass-through, host stability or metrological accuracy.
+
+## Automated standards-oriented tests added
+
+- ITU-R BS.1770 K-weighting shelf and RLB high-pass use the pre-warped bilinear formulation; 48 kHz coefficients reproduce the normative tables.
+- EBU Tech 3341 test 1: 1 kHz dual-mono sine, -23 dBFS peak, 20 s; Momentary, Short-Term and Integrated must read -23.0 ±0.1 LUFS.
+- Sample-rate recalibration checks at 44.1 and 96 kHz.
+- EBU Tech 3342 minimum LRA test signals 1–4: expected 10, 5, 20 and 15 LU, each ±1 LU.
 
 ## Required validation before release
 

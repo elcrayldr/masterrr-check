@@ -1,5 +1,6 @@
 #include "JuceHeader.h"
 #include "Core/RealtimeMeterEngine.h"
+#include "Core/LoudnessMeter.h"
 
 #include <cmath>
 #include <iostream>
@@ -31,6 +32,62 @@ namespace
             buffer.setSample(0, i, value);
             buffer.setSample(1, i, invertRight ? -value : value);
         }
+    }
+
+    CrayLdr::LoudnessSnapshot measureEbuTone(double sampleRate, float peakDbfs)
+    {
+        CrayLdr::LoudnessMeter meter;
+        meter.prepare(sampleRate);
+        const int blockSamples = static_cast<int>(std::llround(sampleRate * 0.1));
+        const int blockCount = 200; // 20 seconds, 10 Hz updates
+        juce::AudioBuffer<float> block(2, blockSamples);
+        const double amplitude = std::pow(10.0, static_cast<double>(peakDbfs) / 20.0);
+        std::uint64_t sampleOffset = 0;
+
+        for (int b = 0; b < blockCount; ++b)
+        {
+            for (int i = 0; i < blockSamples; ++i)
+            {
+                const double phase = juce::MathConstants<double>::twoPi * 1000.0
+                    * static_cast<double>(sampleOffset + static_cast<std::uint64_t>(i)) / sampleRate;
+                const float value = static_cast<float>(amplitude * std::sin(phase));
+                block.setSample(0, i, value);
+                block.setSample(1, i, value);
+            }
+            meter.processBlock(block);
+            sampleOffset += static_cast<std::uint64_t>(blockSamples);
+        }
+        return meter.readSnapshot();
+    }
+
+    CrayLdr::LoudnessSnapshot measureEbuLra(const std::vector<float>& levelsDbfs)
+    {
+        CrayLdr::LoudnessMeter meter;
+        constexpr double sampleRate = 48000.0;
+        meter.prepare(sampleRate);
+        constexpr int blockSamples = 4800; // 100 ms
+        constexpr int blocksPerLevel = 200; // 20 seconds per level
+        juce::AudioBuffer<float> block(2, blockSamples);
+        std::uint64_t sampleOffset = 0;
+
+        for (const float level : levelsDbfs)
+        {
+            const double amplitude = std::pow(10.0, static_cast<double>(level) / 20.0);
+            for (int b = 0; b < blocksPerLevel; ++b)
+            {
+                for (int i = 0; i < blockSamples; ++i)
+                {
+                    const double phase = juce::MathConstants<double>::twoPi * 1000.0
+                        * static_cast<double>(sampleOffset + static_cast<std::uint64_t>(i)) / sampleRate;
+                    const float value = static_cast<float>(amplitude * std::sin(phase));
+                    block.setSample(0, i, value);
+                    block.setSample(1, i, value);
+                }
+                meter.processBlock(block);
+                sampleOffset += static_cast<std::uint64_t>(blockSamples);
+            }
+        }
+        return meter.readSnapshot();
     }
 }
 
@@ -131,6 +188,37 @@ int main()
     passed &= check(!snapshot.hasData && !snapshot.hasSpectrumData
                     && !snapshot.loudness.hasIntegrated && snapshot.samplePeakLDb <= -99.0f,
                     "reset hides stale readings immediately while transport is stopped");
+
+    // EBU Tech 3341 test case 1: dual-mono 1 kHz, -23 dBFS peak, 20 seconds.
+    // The expected Momentary, Short-Term and Integrated reading is -23.0 ±0.1 LUFS.
+    const auto ebuTone48 = measureEbuTone(48000.0, -23.0f);
+    passed &= check(ebuTone48.hasMomentary && near(ebuTone48.momentaryLufs, -23.0f, 0.10f),
+                    "EBU Tech 3341: 48 kHz Momentary calibration within 0.1 LU");
+    passed &= check(ebuTone48.hasShortTerm && near(ebuTone48.shortTermLufs, -23.0f, 0.10f),
+                    "EBU Tech 3341: 48 kHz Short-Term calibration within 0.1 LU");
+    passed &= check(ebuTone48.hasIntegrated && near(ebuTone48.integratedLufs, -23.0f, 0.10f),
+                    "EBU Tech 3341: 48 kHz Integrated calibration within 0.1 LU");
+
+    const auto ebuTone441 = measureEbuTone(44100.0, -23.0f);
+    passed &= check(ebuTone441.hasIntegrated && near(ebuTone441.integratedLufs, -23.0f, 0.10f),
+                    "BS.1770 K-weighting recalibration at 44.1 kHz");
+    const auto ebuTone96 = measureEbuTone(96000.0, -23.0f);
+    passed &= check(ebuTone96.hasIntegrated && near(ebuTone96.integratedLufs, -23.0f, 0.10f),
+                    "BS.1770 K-weighting recalibration at 96 kHz");
+
+    // EBU Tech 3342 minimum-requirements LRA test signals 1-4.
+    const auto lra10 = measureEbuLra({ -20.0f, -30.0f });
+    passed &= check(lra10.hasLra && near(lra10.loudnessRangeLu, 10.0f, 1.0f),
+                    "EBU Tech 3342 test 1: LRA 10 ±1 LU");
+    const auto lra5 = measureEbuLra({ -20.0f, -15.0f });
+    passed &= check(lra5.hasLra && near(lra5.loudnessRangeLu, 5.0f, 1.0f),
+                    "EBU Tech 3342 test 2: LRA 5 ±1 LU");
+    const auto lra20 = measureEbuLra({ -40.0f, -20.0f });
+    passed &= check(lra20.hasLra && near(lra20.loudnessRangeLu, 20.0f, 1.0f),
+                    "EBU Tech 3342 test 3: LRA 20 ±1 LU");
+    const auto lra15 = measureEbuLra({ -50.0f, -35.0f, -20.0f, -35.0f, -50.0f });
+    passed &= check(lra15.hasLra && near(lra15.loudnessRangeLu, 15.0f, 1.0f),
+                    "EBU Tech 3342 test 4: LRA 15 ±1 LU");
 
     if (!passed)
     {
