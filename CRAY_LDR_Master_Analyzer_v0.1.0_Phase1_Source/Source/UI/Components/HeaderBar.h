@@ -42,7 +42,7 @@ namespace CrayLdr
         juce::TextButton standardBtn  { "ESTANDAR" };
         juce::TextButton precisionBtn { "PRECISION" };
 
-        juce::TextButton captureBtn  { "ANALIZAR" };
+        juce::TextButton captureBtn  { "CAPTURAR" };
         juce::TextButton liveBtn     { "EN VIVO" };
         juce::TextButton monoBtn     { "MONO" };
         juce::TextButton refBtn      { "REF" };
