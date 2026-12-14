@@ -5,7 +5,7 @@ namespace CrayLdr
 {
     TonalBalancePanel::TonalBalancePanel()
     {
-
+        setTooltip("Muestra RMS por bandas: Graves 20–120 Hz, Medios 120 Hz–2 kHz, Medios-altos 2–7.5 kHz y Brillo 7.5–20 kHz. Son niveles medidos en dBFS, no objetivos universales: para afirmar que una banda sobra y calcular cuántos dB recortar hace falta una curva de referencia fiable.");
     }
 
     void TonalBalancePanel::setData(const TonalBalanceMetrics& m, ViewMode mode)
