@@ -392,7 +392,7 @@ namespace CrayLdr
         storePeak(truePeakHoldL, blockTruePeakL);
         storePeak(truePeakHoldR, blockTruePeakR);
         // 750 ms power-domain smoothing makes the displayed RMS a readable estimate,
-        // independent of small DAW audio-block sizes. The snapshot button freezes it.
+        // independent of small DAW audio-block sizes. The processor freezes it on transport stop.
         const double blockDuration = static_cast<double>(count) / juce::jmax(1.0, sampleRate);
         const double rmsAlpha = 1.0 - std::exp(-blockDuration / 0.75);
         if (!hasRmsSmoothData)
