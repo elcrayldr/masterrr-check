@@ -206,8 +206,8 @@ namespace CrayLdr
         }
 
 
-        // HOLD freezes the displayed measurement snapshot, not the audio pass-through.
-        // If HOLD is enabled before playback, capture the first valid live frame.
+        // CAPTURAR freezes the displayed measurement snapshot, not the audio pass-through.
+        // If capture is requested before signal arrives, store the first valid live frame.
         if (state.isHoldEnabled())
         {
             if (!hasHeldSnapshot && realtime.hasData)
