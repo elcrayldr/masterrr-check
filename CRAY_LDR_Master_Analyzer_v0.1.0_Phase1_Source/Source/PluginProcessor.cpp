@@ -31,16 +31,37 @@ namespace CrayLdr
         juce::ScopedNoDenormals noDenormals;
         juce::ignoreUnused(midiMessages);
 
-        // Measure only while the host transport is running. When playback stops,
-        // the last completed estimate remains on screen instead of drifting on silence.
-        bool transportIsPlaying = true; // Fallback for hosts that do not expose playhead state.
+        // Prefer the host transport state, but do not trust a stale/incorrect
+        // stopped flag when the host is still delivering real audio (some plugin
+        // wrappers report this inconsistently). Silence while stopped is ignored,
+        // so the last complete measurement remains frozen instead of decaying.
+        bool transportIsPlaying = true; // Fallback when the host exposes no playhead.
         if (auto* playHead = getPlayHead())
         {
             const auto position = playHead->getPosition();
             if (position.hasValue())
                 transportIsPlaying = position->getIsPlaying();
         }
-        if (transportIsPlaying)
+
+        bool hasAudibleInput = false;
+        if (!transportIsPlaying)
+        {
+            const int channelsToCheck = juce::jmin(2, buffer.getNumChannels());
+            for (int channel = 0; channel < channelsToCheck && !hasAudibleInput; ++channel)
+            {
+                const auto* samples = buffer.getReadPointer(channel);
+                for (int sample = 0; sample < buffer.getNumSamples(); ++sample)
+                {
+                    if (std::abs(samples[sample]) > 1.0e-7f) // approximately -140 dBFS
+                    {
+                        hasAudibleInput = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (transportIsPlaying || hasAudibleInput)
             meterEngine.processBlock(buffer);
 
         // STRICT PASS-THROUGH: Do not alter audio in any way.
