@@ -15,7 +15,8 @@ Plugin VST3 de medición y análisis para mastering. **Estado: motor DSP en tiem
 - **FFT:** ventana Hann de 4096 muestras, salto de 1024, 128 bandas logarítmicas y vistas L/R o Mid/Side.
 - **Bandas RMS:** 20–120 Hz, 120 Hz–2 kHz, 2–7.5 kHz y 7.5–20 kHz. Son niveles por banda, no una curva de balance tonal calibrada contra una referencia.
 - **Historial y alertas:** lecturas reales del motor DSP. Los interruptores de avisos se respetan y sus preferencias se guardan en el estado del plugin.
-- **CAPTURAR:** cada pulsación guarda una instantánea nueva de todas las mediciones y la guía para poder leerlas sin que cambien. No detiene ni altera el audio. Si se pulsa antes de que llegue señal, captura el primer frame válido.\n- **EN VIVO:** vuelve a mostrar los valores en tiempo real.
+- **CAPTURAR:** cada pulsación guarda una instantánea nueva de todas las mediciones y la guía para poder leerlas sin que cambien. No detiene ni altera el audio. Si se pulsa antes de que llegue señal, captura el primer frame válido.
+- **EN VIVO:** vuelve a mostrar los valores en tiempo real.
 - **FREEZE:** conserva el último frame FFT válido hasta desactivarlo.
 - **RESET:** antes de un tema nuevo, limpia loudness integrado, picos retenidos, historial y captura anterior; el estado DSP mutable se reinicia en el siguiente callback de audio.
 
