@@ -43,25 +43,9 @@ namespace CrayLdr
                 transportIsPlaying = position->getIsPlaying();
         }
 
-        bool hasAudibleInput = false;
-        if (!transportIsPlaying)
-        {
-            const int channelsToCheck = juce::jmin(2, buffer.getNumChannels());
-            for (int channel = 0; channel < channelsToCheck && !hasAudibleInput; ++channel)
-            {
-                const auto* samples = buffer.getReadPointer(channel);
-                for (int sample = 0; sample < buffer.getNumSamples(); ++sample)
-                {
-                    if (std::abs(samples[sample]) > 1.0e-7f) // approximately -140 dBFS
-                    {
-                        hasAudibleInput = true;
-                        break;
-                    }
-                }
-            }
-        }
-
-        if (transportIsPlaying || hasAudibleInput)
+        // The user expects a true transport snapshot: once playback stops,
+        // freeze every meter immediately, including reverb tails and residual buffers.
+        if (transportIsPlaying)
             meterEngine.processBlock(buffer);
 
         // STRICT PASS-THROUGH: Do not alter audio in any way.
