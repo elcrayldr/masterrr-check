@@ -219,6 +219,9 @@ int main()
     const auto lra15 = measureEbuLra({ -50.0f, -35.0f, -20.0f, -35.0f, -50.0f });
     passed &= check(lra15.hasLra && near(lra15.loudnessRangeLu, 15.0f, 1.0f),
                     "EBU Tech 3342 test 4: LRA 15 ±1 LU");
+    const auto lraRelativeGate = measureEbuLra({ -20.0f, -50.0f });
+    passed &= check(lraRelativeGate.hasLra && lraRelativeGate.loudnessRangeLu < 2.0f,
+                    "LRA relative gate excludes a sustained section 30 LU below programme mean");
 
     if (!passed)
     {
