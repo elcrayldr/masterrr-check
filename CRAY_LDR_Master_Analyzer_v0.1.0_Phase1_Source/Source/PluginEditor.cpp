@@ -9,7 +9,8 @@ namespace CrayLdr
               [this](ViewMode mode) { applyViewMode(mode, true); },
               [this](int idx)       { processor.getSessionState().applyPreset(idx); syncAllComponents(); },
               [this](int delta)     { processor.getSessionState().stepPreset(delta); syncAllComponents(); },
-              [this]                { auto& s = processor.getSessionState(); s.setHoldEnabled(!s.isHoldEnabled()); syncAllComponents(); },
+              [this]                { auto& s = processor.getSessionState(); s.setHoldEnabled(true); hasHeldSnapshot = false; syncAllComponents(); },
+              [this]                { auto& s = processor.getSessionState(); s.setHoldEnabled(false); hasHeldSnapshot = false; syncAllComponents(); },
               [this]                { auto& s = processor.getSessionState(); s.setMonoCheckEnabled(!s.isMonoCheckEnabled()); syncAllComponents(); },
               [this]                { auto& s = processor.getSessionState(); s.setReferenceVisible(!s.isReferenceVisible()); syncAllComponents(); },
               [this]                { auto& s = processor.getSessionState(); s.setSettingsOpen(!s.isSettingsOpen()); syncAllComponents(); },
@@ -35,6 +36,7 @@ namespace CrayLdr
         addAndMakeVisible(tonalPanel);
         addAndMakeVisible(spectrumPanel);
         addAndMakeVisible(alertsBar);
+        addAndMakeVisible(guidePanel);
         addChildComponent(settingsOverlay);
         setResizable(true, true);
         setResizeLimits(960, 220, 2200, 1280);
@@ -57,11 +59,12 @@ namespace CrayLdr
             switch (mode)
             {
                 case ViewMode::Minimal:   setResizeLimits(980, 210, 2200, 360); setSize(1400, 240); break;
-                case ViewMode::Standard:  setResizeLimits(1040, 360, 2200, 720); setSize(1440, 460); break;
+                case ViewMode::Standard:  setResizeLimits(1040, 480, 2200, 900); setSize(1440, 540); break;
                 case ViewMode::Precision: setResizeLimits(1080, 620, 2200, 1280); setSize(1600, 900); break;
             }
         }
         spectrumPanel.setVisible(mode == ViewMode::Precision);
+        guidePanel.setVisible(mode != ViewMode::Minimal);
         resized();
         syncAllComponents();
     }
@@ -161,7 +164,7 @@ namespace CrayLdr
             if (alertSettings.warnMonoRisk && realtime.monoLossDb > monoLossWarningDb)
                 snap.alerts.push_back({ "MONO_LOSS", "RIESGO MONO", "La suma mono pierde más de 6 dB respecto al nivel estéreo.", AlertSeverity::Warning });
             if (alertSettings.warnLoudnessOutOfRange && realtime.loudness.hasShortTerm
-                && std::abs(realtime.loudness.shortTermLufs - target.targetLufs) > target.lufsToleranceLu)
+                && std::abs(realtime.loudness.integratedLufs - target.targetLufs) > target.lufsToleranceLu)
                 snap.alerts.push_back({ "LOUDNESS", "LOUDNESS", "El Short-Term está fuera de la tolerancia configurada.", AlertSeverity::Warning });
         }
 
@@ -227,6 +230,7 @@ namespace CrayLdr
         tonalPanel.setData(snap.tonal, mode);
         spectrumPanel.setData(snap.spectrum, state.getSpectrumMode(), false, state.isSpectrumFrozen());
         alertsBar.setData(snap.alerts, state.isHistoryOpen());
+        guidePanel.setData(snap, state.getActiveTarget(), state.isHoldEnabled() && hasHeldSnapshot);
         settingsOverlay.setVisible(state.isSettingsOpen());
         settingsOverlay.syncFromState(state, &state);
         if (state.isSettingsOpen())
@@ -272,7 +276,7 @@ namespace CrayLdr
                 else if (loudnessOut || phaseRisk)
                 {
                     entry.status = AlertSeverity::Warning;
-                    entry.note = loudnessOut ? "LOUDNESS FUERA DE RANGO" : "RIESGO DE FASE";
+                    entry.note = loudnessOut ? "LUFS INTEGRADO FUERA DE OBJETIVO" : "RIESGO DE FASE";
                 }
                 else
                 {
@@ -371,6 +375,9 @@ namespace CrayLdr
             }
             else historyDrawerBounds = {};
 
+            auto guideArea = area.removeFromBottom(72);
+            area.removeFromBottom(gap);
+
             const int totalW = area.getWidth() - gap * 3;
             const int w1 = static_cast<int>(totalW * 0.23f);
             const int w2 = static_cast<int>(totalW * 0.21f);
@@ -395,6 +402,9 @@ namespace CrayLdr
                 area.removeFromTop(gap);
             }
             else historyDrawerBounds = {};
+
+            auto guideArea = area.removeFromBottom(72);
+            area.removeFromBottom(gap);
 
             const int totalW = topRow.getWidth() - gap * 3;
             const int w1 = static_cast<int>(totalW * 0.23f);
