@@ -28,11 +28,11 @@ namespace CrayLdr
         configureViewTab(standardBtn,  "ESTÁNDAR",  "Vista principal: loudness, picos, estéreo y bandas.", ViewMode::Standard);
         configureViewTab(precisionBtn, "PRECISIÓN", "Vista completa con espectro FFT, modos L/R y M/S y congelación.", ViewMode::Precision);
 
-        captureBtn.setTooltip("Captura una nueva estimación y congela todos los valores. Para LUFS I y pico máximo, reproduce el tema completo desde el inicio y pulsa al terminar; cada pulsación sustituye la captura anterior.");
+        // Measurement is restarted by clicking the main LUFS I readout, not by a capture control.\n        captureBtn.setVisible(false);
         captureBtn.onClick = [this] { if (callbacks.onCaptureClicked) callbacks.onCaptureClicked(); };
         addAndMakeVisible(captureBtn);
 
-        liveBtn.setTooltip("Vuelve a mostrar las mediciones en directo, sin congelar.");
+        // There is no manual LIVE/HOLD mode in the automatic measurement workflow.\n        liveBtn.setVisible(false);
         liveBtn.onClick = [this] { if (callbacks.onLiveClicked) callbacks.onLiveClicked(); };
         addAndMakeVisible(liveBtn);
 
