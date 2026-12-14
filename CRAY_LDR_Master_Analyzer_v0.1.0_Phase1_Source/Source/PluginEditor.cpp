@@ -121,7 +121,7 @@ namespace CrayLdr
                                      || realtime.loudness.hasShortTerm
                                      || realtime.loudness.hasMomentary;
             snap.loudness.hasRmsData = true;
-            snap.loudness.hasValidData = false;
+            snap.loudness.hasValidData = realtime.hasData;
             snap.stereo.correlation = realtime.correlation;
             snap.stereo.balanceDb = realtime.balanceDb;
             snap.stereo.widthPercent = realtime.widthPercent;
@@ -213,22 +213,7 @@ namespace CrayLdr
         }
 
 
-        // CAPTURAR freezes the displayed measurement snapshot, not the audio pass-through.
-        // If capture is requested before signal arrives, store the first valid live frame.
-        if (state.isHoldEnabled())
-        {
-            if (!hasHeldSnapshot && realtime.hasData)
-            {
-                heldSnapshot = snap;
-                hasHeldSnapshot = true;
-            }
-            if (hasHeldSnapshot)
-                snap = heldSnapshot;
-        }
-        else
-        {
-            hasHeldSnapshot = false;
-        }
+        // Medición automática: la lectura se conserva al detener el transporte.
 
         headerBar.syncFromState(state);
         loudnessPanel.setData(snap.loudness, state.getActiveTarget(), mode);
