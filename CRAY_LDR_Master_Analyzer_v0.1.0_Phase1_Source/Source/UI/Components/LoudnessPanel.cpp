@@ -17,7 +17,16 @@ namespace CrayLdr
         repaint();
     }
 
-    void LoudnessPanel::mouseDown(const juce::MouseEvent& event)\n    {\n        const bool primaryReadoutHit = viewMode == ViewMode::Minimal\n            ? (event.x >= 12 && event.x < static_cast<int>(getWidth() * 0.56f) && event.y >= 18 && event.y < 76)\n            : (event.x >= 12 && event.x < 154 && event.y >= 22 && event.y < 94);\n        if (primaryReadoutHit && onResetMeasurement)\n            onResetMeasurement();\n    }\n\n    void LoudnessPanel::paint(juce::Graphics& g)
+    void LoudnessPanel::mouseDown(const juce::MouseEvent& event)
+    {
+        const bool primaryReadoutHit = viewMode == ViewMode::Minimal
+            ? (event.x >= 12 && event.x < static_cast<int>(getWidth() * 0.56f) && event.y >= 18 && event.y < 76)
+            : (event.x >= 12 && event.x < 154 && event.y >= 22 && event.y < 94);
+        if (primaryReadoutHit && onResetMeasurement)
+            onResetMeasurement();
+    }
+
+    void LoudnessPanel::paint(juce::Graphics& g)
     {
         auto b = getLocalBounds().toFloat();
         if (viewMode != ViewMode::Minimal)
