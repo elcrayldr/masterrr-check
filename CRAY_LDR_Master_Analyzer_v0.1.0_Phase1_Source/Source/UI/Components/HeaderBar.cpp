@@ -28,10 +28,13 @@ namespace CrayLdr
         configureViewTab(standardBtn,  "ESTANDAR",  "Vista equilibrada de cuatro paneles principales", ViewMode::Standard);
         configureViewTab(precisionBtn, "PRECISION", "Vista completa con espectro FFT, modos L/R y M/S y Freeze", ViewMode::Precision);
 
-        holdBtn.setClickingTogglesState(true);
-        holdBtn.setTooltip("Congela las lecturas numericas y medidores");
-        holdBtn.onClick = [this] { if (callbacks.onHoldToggled) callbacks.onHoldToggled(); };
-        addAndMakeVisible(holdBtn);
+        captureBtn.setTooltip("Captura una nueva estimación y congela todos los valores para poder leerlos. Cada pulsación sustituye la captura anterior.");
+        captureBtn.onClick = [this] { if (callbacks.onCaptureClicked) callbacks.onCaptureClicked(); };
+        addAndMakeVisible(captureBtn);
+
+        liveBtn.setTooltip("Vuelve a mostrar las mediciones en directo, sin congelar.");
+        liveBtn.onClick = [this] { if (callbacks.onLiveClicked) callbacks.onLiveClicked(); };
+        addAndMakeVisible(liveBtn);
 
         monoBtn.setClickingTogglesState(true);
         monoBtn.setTooltip("Activa la comprobacion visual de suma mono");
@@ -76,7 +79,8 @@ namespace CrayLdr
         standardBtn.setToggleState(activeView == ViewMode::Standard, juce::dontSendNotification);
         precisionBtn.setToggleState(activeView == ViewMode::Precision, juce::dontSendNotification);
 
-        holdBtn.setToggleState(state.isHoldEnabled(), juce::dontSendNotification);
+        captureBtn.setToggleState(state.isHoldEnabled(), juce::dontSendNotification);
+        liveBtn.setToggleState(!state.isHoldEnabled(), juce::dontSendNotification);
         monoBtn.setToggleState(state.isMonoCheckEnabled(), juce::dontSendNotification);
         refBtn.setToggleState(false, juce::dontSendNotification);
         settingsBtn.setToggleState(state.isSettingsOpen(), juce::dontSendNotification);
@@ -128,7 +132,8 @@ namespace CrayLdr
         settingsBtn.setBounds(rx - 40, cy, 40, 26); rx -= 46;
         refBtn.setBounds(rx - 42, cy, 42, 26); rx -= 48;
         monoBtn.setBounds(rx - 52, cy, 52, 26); rx -= 58;
-        holdBtn.setBounds(rx - 50, cy, 50, 26); rx -= 64;
+        liveBtn.setBounds(rx - 64, cy, 64, 26); rx -= 70;
+        captureBtn.setBounds(rx - 82, cy, 82, 26); rx -= 88;
 
         // View tabs
         const int tabW = 78;
