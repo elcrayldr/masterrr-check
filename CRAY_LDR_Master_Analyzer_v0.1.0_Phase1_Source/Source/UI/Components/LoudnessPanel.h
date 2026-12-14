@@ -6,7 +6,7 @@
 
 namespace CrayLdr
 {
-    class LoudnessPanel final : public juce::Component
+    class LoudnessPanel final : public juce::Component, public juce::SettableTooltipClient
     {
     public:
         LoudnessPanel();
