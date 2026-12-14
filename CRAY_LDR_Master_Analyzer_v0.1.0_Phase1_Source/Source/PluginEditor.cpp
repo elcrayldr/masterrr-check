@@ -230,7 +230,7 @@ namespace CrayLdr
         tonalPanel.setData(snap.tonal, mode);
         spectrumPanel.setData(snap.spectrum, state.getSpectrumMode(), false, state.isSpectrumFrozen());
         alertsBar.setData(snap.alerts, state.isHistoryOpen());
-        guidePanel.setData(snap, state.getActiveTarget(), state.isHoldEnabled() && hasHeldSnapshot);
+        guidePanel.setData(snap, state.getActiveTarget(), false);
         settingsOverlay.setVisible(state.isSettingsOpen());
         settingsOverlay.syncFromState(state, &state);
         if (state.isSettingsOpen())
