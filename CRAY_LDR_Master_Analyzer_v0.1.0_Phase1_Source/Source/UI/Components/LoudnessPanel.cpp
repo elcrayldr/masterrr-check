@@ -5,7 +5,7 @@ namespace CrayLdr
 {
     LoudnessPanel::LoudnessPanel()
     {
-
+        setTooltip("LUFS I (integrado): loudness medio del programa completo; es la lectura que debes comparar con la meta final. LUFS S (3 s): nivel de la sección actual. LUFS M (400 ms): cambios rápidos. RMS: energía media; LRA: rango de loudness; Crest: pico frente a RMS; PSR: pico verdadero frente a loudness short-term.");
     }
 
     void LoudnessPanel::setData(const LoudnessMetrics& m, const TargetProfile& target, ViewMode mode)
@@ -24,7 +24,7 @@ namespace CrayLdr
 
         auto area = getLocalBounds().reduced(14, 10);
 
-        const float shortDiff = metrics.shortTermLufs - activeTarget.targetLufs;
+        const float integratedDiff = metrics.integratedLufs - activeTarget.targetLufs;
         juce::Colour lufsColour = Palette::textMuted;
         juce::String stateText = "SIN DATOS";
         if (metrics.hasValidData || metrics.hasShortTermLufsData)
@@ -34,7 +34,7 @@ namespace CrayLdr
                 lufsColour = Palette::okGreen;
                 stateText = "EN RANGO";
             }
-            else if (shortDiff < -activeTarget.lufsToleranceLu)
+            else if (integratedDiff < -activeTarget.lufsToleranceLu)
             {
                 lufsColour = Palette::amber;
                 stateText = "BAJO";
