@@ -28,6 +28,13 @@ namespace CrayLdr
               [this] { processor.getSessionState().setSettingsOpen(false); syncAllComponents(); }
           })
     {
+        loudnessPanel.setResetMeasurementCallback([this]
+        {
+            // Clicking the main LUFS I readout starts a new measurement pass.
+            processor.resetAnalysis();
+            hasHeldSnapshot = false;
+            syncAllComponents();
+        });
         setLookAndFeel(&lookAndFeel);
         addAndMakeVisible(headerBar);
         addAndMakeVisible(loudnessPanel);
