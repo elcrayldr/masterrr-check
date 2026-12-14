@@ -165,7 +165,7 @@ namespace CrayLdr
                 snap.alerts.push_back({ "MONO_LOSS", "RIESGO MONO", "La suma mono pierde más de 6 dB respecto al nivel estéreo.", AlertSeverity::Warning });
             if (alertSettings.warnLoudnessOutOfRange && realtime.loudness.hasShortTerm
                 && std::abs(realtime.loudness.integratedLufs - target.targetLufs) > target.lufsToleranceLu)
-                snap.alerts.push_back({ "LOUDNESS", "LOUDNESS", "El Short-Term está fuera de la tolerancia configurada.", AlertSeverity::Warning });
+                snap.alerts.push_back({ "LOUDNESS", "LOUDNESS", "El LUFS integrado está fuera del objetivo seleccionado.", AlertSeverity::Warning });
         }
 
         // Keep modules without a live source unavailable instead of presenting placeholder values.
