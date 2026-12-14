@@ -163,7 +163,7 @@ namespace CrayLdr
                 snap.alerts.push_back({ "CORRELATION", "CORRELACIÓN", "La correlación está por debajo del mínimo configurado.", AlertSeverity::Warning });
             if (alertSettings.warnMonoRisk && realtime.monoLossDb > monoLossWarningDb)
                 snap.alerts.push_back({ "MONO_LOSS", "RIESGO MONO", "La suma mono pierde más de 6 dB respecto al nivel estéreo.", AlertSeverity::Warning });
-            if (alertSettings.warnLoudnessOutOfRange && realtime.loudness.hasShortTerm
+            if (alertSettings.warnLoudnessOutOfRange && realtime.loudness.hasIntegrated
                 && std::abs(realtime.loudness.integratedLufs - target.targetLufs) > target.lufsToleranceLu)
                 snap.alerts.push_back({ "LOUDNESS", "LOUDNESS", "El LUFS integrado está fuera del objetivo seleccionado.", AlertSeverity::Warning });
         }
