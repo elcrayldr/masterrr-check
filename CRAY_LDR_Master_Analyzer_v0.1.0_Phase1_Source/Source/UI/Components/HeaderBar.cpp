@@ -28,11 +28,13 @@ namespace CrayLdr
         configureViewTab(standardBtn,  "ESTÁNDAR",  "Vista principal: loudness, picos, estéreo y bandas.", ViewMode::Standard);
         configureViewTab(precisionBtn, "PRECISIÓN", "Vista completa con espectro FFT, modos L/R y M/S y congelación.", ViewMode::Precision);
 
-        // Measurement is restarted by clicking the main LUFS I readout, not by a capture control.\n        captureBtn.setVisible(false);
+        // Measurement is restarted by clicking the main LUFS I readout, not by a capture control.
+        captureBtn.setVisible(false);
         captureBtn.onClick = [this] { if (callbacks.onCaptureClicked) callbacks.onCaptureClicked(); };
         addAndMakeVisible(captureBtn);
 
-        // There is no manual LIVE/HOLD mode in the automatic measurement workflow.\n        liveBtn.setVisible(false);
+        // There is no manual LIVE/HOLD mode in the automatic measurement workflow.
+        liveBtn.setVisible(false);
         liveBtn.onClick = [this] { if (callbacks.onLiveClicked) callbacks.onLiveClicked(); };
         addAndMakeVisible(liveBtn);
 
