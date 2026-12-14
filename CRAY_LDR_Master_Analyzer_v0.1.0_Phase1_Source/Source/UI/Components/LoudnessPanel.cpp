@@ -56,19 +56,19 @@ namespace CrayLdr
             auto left = row.removeFromLeft(static_cast<int>(row.getWidth() * 0.56f));
             g.setFont(CrayLookAndFeel::makeFont(34.0f, true, true));
             g.setColour(lufsColour);
-            g.drawText((metrics.hasValidData || metrics.hasShortTermLufsData) ? juce::String(metrics.shortTermLufs, 1) : "--.-",
+            g.drawText((metrics.hasValidData || metrics.hasIntegratedLufsData) ? juce::String(metrics.integratedLufs, 1) : "--.-",
                        left.removeFromTop(38), juce::Justification::centredLeft);
             g.setFont(CrayLookAndFeel::makeFont(9.5f, false));
             g.setColour(Palette::textSecondary);
-            g.drawText("LUFS S · SHORT TERM", left, juce::Justification::topLeft);
+            g.drawText("LUFS I · OBJETIVO FINAL", left, juce::Justification::topLeft);
 
             g.setFont(CrayLookAndFeel::makeFont(22.0f, true, true));
             g.setColour(Palette::textPrimary);
-            g.drawText((metrics.hasValidData || metrics.hasIntegratedLufsData) ? juce::String(metrics.integratedLufs, 1) : "--.-",
+            g.drawText((metrics.hasValidData || metrics.hasShortTermLufsData) ? juce::String(metrics.shortTermLufs, 1) : "--.-",
                        row.removeFromTop(28), juce::Justification::centredRight);
             g.setFont(CrayLookAndFeel::makeFont(9.5f, false));
             g.setColour(Palette::textSecondary);
-            g.drawText("LUFS I", row, juce::Justification::topRight);
+            g.drawText("LUFS S · 3 s", row, juce::Justification::topRight);
             return;
         }
 
