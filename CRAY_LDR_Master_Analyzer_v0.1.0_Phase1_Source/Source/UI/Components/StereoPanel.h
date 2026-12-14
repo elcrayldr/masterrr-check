@@ -5,7 +5,7 @@
 
 namespace CrayLdr
 {
-    class StereoPanel final : public juce::Component
+    class StereoPanel final : public juce::Component, public juce::SettableTooltipClient
     {
     public:
         StereoPanel();
