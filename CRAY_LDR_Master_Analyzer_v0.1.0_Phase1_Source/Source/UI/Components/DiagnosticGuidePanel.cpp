@@ -46,7 +46,7 @@ namespace CrayLdr
         };
 
         loudCol = drawHeading(loudCol, "LOUDNESS FINAL", Palette::textSecondary);
-        peakCol = drawHeading(peakCol, "TRUE PEAK", Palette::textSecondary);
+        peakCol = drawHeading(peakCol, "TRUE PEAK EST. 4x", Palette::textSecondary);
         bandCol = drawHeading(bandCol, "BALANCE TONAL", Palette::textSecondary);
 
         g.setFont(CrayLookAndFeel::makeFont(11.0f, true, true));
@@ -79,7 +79,7 @@ namespace CrayLdr
             const float over = data.peaks.truePeakMax - activeTarget.truePeakLimitDb;
             const bool inRange = over <= 0.0f;
             g.setColour(inRange ? Palette::okGreen : Palette::warnRed);
-            g.drawText(juce::String(data.peaks.truePeakMax, 1) + " dBTP / LIMITE "
+            g.drawText(juce::String(measuredTruePeak, 1) + " dBTP / LIMITE "
                        + juce::String(activeTarget.truePeakLimitDb, 1),
                        peakCol.removeFromTop(16), juce::Justification::centredLeft);
             g.setFont(CrayLookAndFeel::makeFont(9.0f, false));
