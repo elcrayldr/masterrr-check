@@ -5,7 +5,7 @@ namespace CrayLdr
 {
     PeaksPanel::PeaksPanel()
     {
-
+        setTooltip("Sample Peak mide el máximo de las muestras digitales (dBFS). True Peak estima los picos entre muestras (dBTP), que pueden provocar clipping al convertir o codificar. Compara True Peak con el límite del preset; CLIPS cuenta eventos de clipping detectados.");
     }
 
     void PeaksPanel::setData(const PeakMetrics& m, const TargetProfile& target, ViewMode mode)

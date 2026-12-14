@@ -5,7 +5,8 @@ namespace CrayLdr
 {
     LoudnessPanel::LoudnessPanel()
     {
-
+        setTooltip("Pulsa directamente el número grande de LUFS I para reiniciar la medición y realizar una nueva estimación. Reproduce el tema completo; al detener la reproducción, la última lectura queda como resultado. LUFS S (3 s) y LUFS M (400 ms) muestran la sección actual.");
+        setMouseCursor(juce::MouseCursor::PointingHandCursor);
     }
 
     void LoudnessPanel::setData(const LoudnessMetrics& m, const TargetProfile& target, ViewMode mode)
@@ -16,6 +17,15 @@ namespace CrayLdr
         repaint();
     }
 
+    void LoudnessPanel::mouseDown(const juce::MouseEvent& event)
+    {
+        const bool primaryReadoutHit = viewMode == ViewMode::Minimal
+            ? (event.x >= 12 && event.x < static_cast<int>(getWidth() * 0.56f) && event.y >= 18 && event.y < 76)
+            : (event.x >= 12 && event.x < 154 && event.y >= 22 && event.y < 94);
+        if (primaryReadoutHit && onResetMeasurement)
+            onResetMeasurement();
+    }
+
     void LoudnessPanel::paint(juce::Graphics& g)
     {
         auto b = getLocalBounds().toFloat();
@@ -24,17 +34,17 @@ namespace CrayLdr
 
         auto area = getLocalBounds().reduced(14, 10);
 
-        const float shortDiff = metrics.shortTermLufs - activeTarget.targetLufs;
+        const float integratedDiff = metrics.integratedLufs - activeTarget.targetLufs;
         juce::Colour lufsColour = Palette::textMuted;
         juce::String stateText = "SIN DATOS";
-        if (metrics.hasValidData || metrics.hasShortTermLufsData)
+        if (metrics.hasValidData || metrics.hasIntegratedLufsData)
         {
-            if (std::abs(shortDiff) <= activeTarget.lufsToleranceLu)
+            if (std::abs(integratedDiff) <= activeTarget.lufsToleranceLu)
             {
                 lufsColour = Palette::okGreen;
                 stateText = "EN RANGO";
             }
-            else if (shortDiff < -activeTarget.lufsToleranceLu)
+            else if (integratedDiff < -activeTarget.lufsToleranceLu)
             {
                 lufsColour = Palette::amber;
                 stateText = "BAJO";
@@ -56,19 +66,19 @@ namespace CrayLdr
             auto left = row.removeFromLeft(static_cast<int>(row.getWidth() * 0.56f));
             g.setFont(CrayLookAndFeel::makeFont(34.0f, true, true));
             g.setColour(lufsColour);
-            g.drawText((metrics.hasValidData || metrics.hasShortTermLufsData) ? juce::String(metrics.shortTermLufs, 1) : "--.-",
+            g.drawText((metrics.hasValidData || metrics.hasIntegratedLufsData) ? juce::String(metrics.integratedLufs, 1) : "--.-",
                        left.removeFromTop(38), juce::Justification::centredLeft);
             g.setFont(CrayLookAndFeel::makeFont(9.5f, false));
             g.setColour(Palette::textSecondary);
-            g.drawText("LUFS S · SHORT TERM", left, juce::Justification::topLeft);
+            g.drawText("LUFS I · OBJETIVO FINAL", left, juce::Justification::topLeft);
 
             g.setFont(CrayLookAndFeel::makeFont(22.0f, true, true));
             g.setColour(Palette::textPrimary);
-            g.drawText((metrics.hasValidData || metrics.hasIntegratedLufsData) ? juce::String(metrics.integratedLufs, 1) : "--.-",
+            g.drawText((metrics.hasValidData || metrics.hasShortTermLufsData) ? juce::String(metrics.shortTermLufs, 1) : "--.-",
                        row.removeFromTop(28), juce::Justification::centredRight);
             g.setFont(CrayLookAndFeel::makeFont(9.5f, false));
             g.setColour(Palette::textSecondary);
-            g.drawText("LUFS I", row, juce::Justification::topRight);
+            g.drawText("LUFS S · 3 s", row, juce::Justification::topRight);
             return;
         }
 

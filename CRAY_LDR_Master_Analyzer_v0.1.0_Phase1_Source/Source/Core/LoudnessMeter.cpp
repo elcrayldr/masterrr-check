@@ -273,8 +273,10 @@ namespace CrayLdr
             energyToLufs(lraAbsoluteEnergySum / static_cast<double>(lraAbsoluteCount));
         const double relativeGateLufs = absoluteGatedLufs - 20.0;
         const double gate = std::max(absoluteGateLufs, relativeGateLufs);
+        // Histogram bin zero represents -70 LUFS. Convert the loudness gate
+        // to that absolute coordinate; the previous expression disabled relative gating.
         const int firstBin = juce::jlimit(0, 1001,
-            static_cast<int>(std::ceil((gate - absoluteGateLufs) / histogramResolution)));
+            static_cast<int>(std::ceil((gate - (-70.0)) / histogramResolution)));
 
         std::size_t gatedCount = 0;
         for (int i = firstBin; i < static_cast<int>(lraHistogramBinCount); ++i)

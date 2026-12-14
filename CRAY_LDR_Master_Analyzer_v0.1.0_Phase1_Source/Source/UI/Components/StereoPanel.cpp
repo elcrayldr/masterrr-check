@@ -5,7 +5,7 @@ namespace CrayLdr
 {
     StereoPanel::StereoPanel()
     {
-
+        setTooltip("Vectorscope: distribución Mid/Side. Correlación: +1 mono, 0 decorrelación, valores negativos indican riesgo de cancelación. Anchura estima la proporción Side/Mid; Balance indica diferencia L/R; Pérdida mono compara el nivel estéreo con la suma mono.");
     }
 
     void StereoPanel::setData(const StereoMetrics& m, bool monoCheckActive, ViewMode mode)

@@ -5,6 +5,7 @@ namespace CrayLdr
 {
     SpectrumPanel::SpectrumPanel(Callbacks cb) : callbacks(std::move(cb))
     {
+        setTooltip("Analizador FFT: muestra la distribución espectral en frecuencia. L/R compara canales; M/S separa Mid y Side. Congelar detiene la traza visual. La curva no sustituye una referencia tonal ni una escucha crítica.");
         lrBtn.setTooltip("Modo de espectro Estereo (L/R)");
         lrBtn.onClick = [this] { if (callbacks.onModeChanged) callbacks.onModeChanged(SpectrumMode::LR); };
         addAndMakeVisible(lrBtn);

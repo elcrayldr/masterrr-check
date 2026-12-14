@@ -6,7 +6,7 @@
 
 namespace CrayLdr
 {
-    class PeaksPanel final : public juce::Component
+    class PeaksPanel final : public juce::Component, public juce::SettableTooltipClient
     {
     public:
         PeaksPanel();

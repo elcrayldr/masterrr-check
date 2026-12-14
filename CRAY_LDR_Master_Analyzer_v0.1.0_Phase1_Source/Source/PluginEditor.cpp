@@ -9,11 +9,12 @@ namespace CrayLdr
               [this](ViewMode mode) { applyViewMode(mode, true); },
               [this](int idx)       { processor.getSessionState().applyPreset(idx); syncAllComponents(); },
               [this](int delta)     { processor.getSessionState().stepPreset(delta); syncAllComponents(); },
-              [this]                { auto& s = processor.getSessionState(); s.setHoldEnabled(!s.isHoldEnabled()); syncAllComponents(); },
+              [this]                { auto& s = processor.getSessionState(); s.setHoldEnabled(true); hasHeldSnapshot = false; syncAllComponents(); },
+              [this]                { auto& s = processor.getSessionState(); s.setHoldEnabled(false); hasHeldSnapshot = false; syncAllComponents(); },
               [this]                { auto& s = processor.getSessionState(); s.setMonoCheckEnabled(!s.isMonoCheckEnabled()); syncAllComponents(); },
               [this]                { auto& s = processor.getSessionState(); s.setReferenceVisible(!s.isReferenceVisible()); syncAllComponents(); },
               [this]                { auto& s = processor.getSessionState(); s.setSettingsOpen(!s.isSettingsOpen()); syncAllComponents(); },
-              [this]                { processor.resetAnalysis(); syncAllComponents(); }
+              [this]                { auto& s = processor.getSessionState(); s.setHoldEnabled(false); hasHeldSnapshot = false; processor.resetAnalysis(); syncAllComponents(); }
           }),
           spectrumPanel({
               [this](SpectrumMode m) { processor.getSessionState().setSpectrumMode(m); syncAllComponents(); },
@@ -27,6 +28,13 @@ namespace CrayLdr
               [this] { processor.getSessionState().setSettingsOpen(false); syncAllComponents(); }
           })
     {
+        loudnessPanel.setResetMeasurementCallback([this]
+        {
+            // Clicking the main LUFS I readout starts a new measurement pass.
+            processor.resetAnalysis();
+            hasHeldSnapshot = false;
+            syncAllComponents();
+        });
         setLookAndFeel(&lookAndFeel);
         addAndMakeVisible(headerBar);
         addAndMakeVisible(loudnessPanel);
@@ -35,6 +43,7 @@ namespace CrayLdr
         addAndMakeVisible(tonalPanel);
         addAndMakeVisible(spectrumPanel);
         addAndMakeVisible(alertsBar);
+        addAndMakeVisible(guidePanel);
         addChildComponent(settingsOverlay);
         setResizable(true, true);
         setResizeLimits(960, 220, 2200, 1280);
@@ -57,11 +66,12 @@ namespace CrayLdr
             switch (mode)
             {
                 case ViewMode::Minimal:   setResizeLimits(980, 210, 2200, 360); setSize(1400, 240); break;
-                case ViewMode::Standard:  setResizeLimits(1040, 360, 2200, 720); setSize(1440, 460); break;
+                case ViewMode::Standard:  setResizeLimits(1040, 480, 2200, 900); setSize(1440, 540); break;
                 case ViewMode::Precision: setResizeLimits(1080, 620, 2200, 1280); setSize(1600, 900); break;
             }
         }
         spectrumPanel.setVisible(mode == ViewMode::Precision);
+        guidePanel.setVisible(mode != ViewMode::Minimal);
         resized();
         syncAllComponents();
     }
@@ -81,14 +91,14 @@ namespace CrayLdr
         {
             snap.peaks.samplePeakL = realtime.samplePeakLDb;
             snap.peaks.samplePeakR = realtime.samplePeakRDb;
-            snap.peaks.samplePeakMax = juce::jmax(realtime.samplePeakLDb, realtime.samplePeakRDb);
+            snap.peaks.samplePeakMax = juce::jmax(realtime.peakHoldLDb, realtime.peakHoldRDb);
             snap.peaks.peakHoldL = realtime.peakHoldLDb;
             snap.peaks.peakHoldR = realtime.peakHoldRDb;
             snap.peaks.clipCount = static_cast<int>(juce::jmin<std::uint64_t>(realtime.clipEvents, 2147483647u));
             snap.peaks.isClipping = realtime.clipEvents > 0;
             snap.peaks.truePeakL = realtime.truePeakLDb;
             snap.peaks.truePeakR = realtime.truePeakRDb;
-            snap.peaks.truePeakMax = juce::jmax(realtime.truePeakLDb, realtime.truePeakRDb);
+            snap.peaks.truePeakMax = juce::jmax(realtime.truePeakHoldLDb, realtime.truePeakHoldRDb);
             snap.peaks.truePeakHoldMax = juce::jmax(realtime.truePeakHoldLDb, realtime.truePeakHoldRDb);
             snap.peaks.hasValidData = true;
             snap.peaks.hasTruePeakData = true;
@@ -111,7 +121,7 @@ namespace CrayLdr
                                      || realtime.loudness.hasShortTerm
                                      || realtime.loudness.hasMomentary;
             snap.loudness.hasRmsData = true;
-            snap.loudness.hasValidData = false;
+            snap.loudness.hasValidData = realtime.hasData;
             snap.stereo.correlation = realtime.correlation;
             snap.stereo.balanceDb = realtime.balanceDb;
             snap.stereo.widthPercent = realtime.widthPercent;
@@ -141,7 +151,7 @@ namespace CrayLdr
                 snap.tonal.bands[band].name = tonalNames[band];
                 snap.tonal.bands[band].freqRange = tonalRanges[band];
                 snap.tonal.bands[band].levelDbfs = realtime.tonalBandDbfs[band];
-                snap.tonal.bands[band].status = realtime.hasBandData ? AlertSeverity::Ok : AlertSeverity::NoData;
+                snap.tonal.bands[band].status = AlertSeverity::NoData; // No universal dBFS ceiling without a loaded reference curve.
             }
             snap.spectrum.liveDbLR = realtime.spectrumLrDb;
             snap.spectrum.liveDbMid = realtime.spectrumMidDb;
@@ -151,7 +161,7 @@ namespace CrayLdr
             // Build alerts from live measurements and respect the user's alert switches.
             const auto& target = state.getActiveTarget();
             const auto& alertSettings = state.getAlertSettings();
-            const float truePeakMax = juce::jmax(realtime.truePeakLDb, realtime.truePeakRDb);
+            const float truePeakMax = juce::jmax(realtime.truePeakHoldLDb, realtime.truePeakHoldRDb);
             if (alertSettings.warnClipping && realtime.clipEvents > 0)
                 snap.alerts.push_back({ "CLIP", "CLIPPING", "Se han detectado muestras por encima de -0.01 dBFS.", AlertSeverity::Error });
             if (alertSettings.warnTruePeakExceeded && truePeakMax >= target.truePeakLimitDb)
@@ -160,9 +170,9 @@ namespace CrayLdr
                 snap.alerts.push_back({ "CORRELATION", "CORRELACIÓN", "La correlación está por debajo del mínimo configurado.", AlertSeverity::Warning });
             if (alertSettings.warnMonoRisk && realtime.monoLossDb > monoLossWarningDb)
                 snap.alerts.push_back({ "MONO_LOSS", "RIESGO MONO", "La suma mono pierde más de 6 dB respecto al nivel estéreo.", AlertSeverity::Warning });
-            if (alertSettings.warnLoudnessOutOfRange && realtime.loudness.hasShortTerm
-                && std::abs(realtime.loudness.shortTermLufs - target.targetLufs) > target.lufsToleranceLu)
-                snap.alerts.push_back({ "LOUDNESS", "LOUDNESS", "El Short-Term está fuera de la tolerancia configurada.", AlertSeverity::Warning });
+            if (alertSettings.warnLoudnessOutOfRange && realtime.loudness.hasIntegrated
+                && std::abs(realtime.loudness.integratedLufs - target.targetLufs) > target.lufsToleranceLu)
+                snap.alerts.push_back({ "LOUDNESS", "LOUDNESS", "El LUFS integrado está fuera del objetivo seleccionado.", AlertSeverity::Warning });
         }
 
         // Keep modules without a live source unavailable instead of presenting placeholder values.
@@ -203,22 +213,7 @@ namespace CrayLdr
         }
 
 
-        // HOLD freezes the displayed measurement snapshot, not the audio pass-through.
-        // If HOLD is enabled before playback, capture the first valid live frame.
-        if (state.isHoldEnabled())
-        {
-            if (!hasHeldSnapshot && realtime.hasData)
-            {
-                heldSnapshot = snap;
-                hasHeldSnapshot = true;
-            }
-            if (hasHeldSnapshot)
-                snap = heldSnapshot;
-        }
-        else
-        {
-            hasHeldSnapshot = false;
-        }
+        // Medición automática: la lectura se conserva al detener el transporte.
 
         headerBar.syncFromState(state);
         loudnessPanel.setData(snap.loudness, state.getActiveTarget(), mode);
@@ -227,6 +222,7 @@ namespace CrayLdr
         tonalPanel.setData(snap.tonal, mode);
         spectrumPanel.setData(snap.spectrum, state.getSpectrumMode(), false, state.isSpectrumFrozen());
         alertsBar.setData(snap.alerts, state.isHistoryOpen());
+        guidePanel.setData(snap, state.getActiveTarget(), false);
         settingsOverlay.setVisible(state.isSettingsOpen());
         settingsOverlay.syncFromState(state, &state);
         if (state.isSettingsOpen())
@@ -261,8 +257,8 @@ namespace CrayLdr
                 entry.clipEvents = static_cast<int>(juce::jmin<std::uint64_t>(realtime.clipEvents, 2147483647u));
 
                 const bool peakOver = entry.truePeakDb >= target.truePeakLimitDb;
-                const bool loudnessOut = entry.hasShortTermLufs
-                    && std::abs(entry.lufsShortTerm - target.targetLufs) > target.lufsToleranceLu;
+                const bool loudnessOut = entry.hasIntegratedLufs
+                    && std::abs(entry.lufsIntegrated - target.targetLufs) > target.lufsToleranceLu;
                 const bool phaseRisk = entry.correlation < target.minCorrelation;
                 if (entry.clipEvents > 0 || peakOver)
                 {
@@ -272,7 +268,7 @@ namespace CrayLdr
                 else if (loudnessOut || phaseRisk)
                 {
                     entry.status = AlertSeverity::Warning;
-                    entry.note = loudnessOut ? "LOUDNESS FUERA DE RANGO" : "RIESGO DE FASE";
+                    entry.note = loudnessOut ? "LUFS INTEGRADO FUERA DE OBJETIVO" : "RIESGO DE FASE";
                 }
                 else
                 {
@@ -371,6 +367,9 @@ namespace CrayLdr
             }
             else historyDrawerBounds = {};
 
+            auto guideArea = area.removeFromBottom(72);
+            area.removeFromBottom(gap);
+
             const int totalW = area.getWidth() - gap * 3;
             const int w1 = static_cast<int>(totalW * 0.23f);
             const int w2 = static_cast<int>(totalW * 0.21f);
@@ -381,6 +380,7 @@ namespace CrayLdr
             stereoPanel.setBounds(area.removeFromLeft(w3)); area.removeFromLeft(gap);
             tonalPanel.setBounds(area.removeFromLeft(w4));
             alertsBar.setBounds(alertsArea);
+            guidePanel.setBounds(guideArea);
         }
         else
         {
@@ -396,6 +396,9 @@ namespace CrayLdr
             }
             else historyDrawerBounds = {};
 
+            auto guideArea = area.removeFromBottom(72);
+            area.removeFromBottom(gap);
+
             const int totalW = topRow.getWidth() - gap * 3;
             const int w1 = static_cast<int>(totalW * 0.23f);
             const int w2 = static_cast<int>(totalW * 0.21f);
@@ -406,6 +409,7 @@ namespace CrayLdr
             stereoPanel.setBounds(topRow.removeFromLeft(w3)); topRow.removeFromLeft(gap);
             tonalPanel.setBounds(topRow.removeFromLeft(w4));
             alertsBar.setBounds(alertsArea);
+            guidePanel.setBounds(guideArea);
             spectrumPanel.setBounds(area);
         }
         settingsOverlay.setBounds(getLocalBounds());

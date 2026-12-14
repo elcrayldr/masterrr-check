@@ -16,6 +16,7 @@ namespace CrayLdr
         sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
         maximumBlockSize = juce::jmax(1, maximumExpectedSamplesPerBlock);
         crestWindowSamples = static_cast<std::uint64_t>(std::max(1.0, std::round(sampleRate * 0.4)));
+        stereoWindowSamples = static_cast<std::uint64_t>(std::max(1.0, std::round(sampleRate * 0.4)));
         truePeakWindowSamples = static_cast<std::uint64_t>(std::max(1.0, std::round(sampleRate * 0.1)));
         loudnessMeter.prepare(sampleRate);
         truePeakInputBuffer.setSize(2, maximumBlockSize, false, false, true);
@@ -56,10 +57,15 @@ namespace CrayLdr
         rmsL.store(0.0f, std::memory_order_relaxed);
         rmsR.store(0.0f, std::memory_order_relaxed);
         rmsStereo.store(0.0f, std::memory_order_relaxed);
+        rmsSmoothLPower = rmsSmoothRPower = rmsSmoothStereoPower = 0.0;
+        hasRmsSmoothData = false;
         correlation.store(0.0f, std::memory_order_relaxed);
         balanceDb.store(0.0f, std::memory_order_relaxed);
         widthPercent.store(0.0f, std::memory_order_relaxed);
         monoLossDb.store(0.0f, std::memory_order_relaxed);
+        stereoSamplesAccum = 0;
+        stereoSumL = stereoSumR = stereoCross = 0.0;
+        stereoSumMid = stereoSumSide = stereoSumMono = 0.0;
         clipEvents.store(0, std::memory_order_relaxed);
         samplesProcessed.store(0, std::memory_order_relaxed);
         hasData.store(false, std::memory_order_release);
@@ -279,9 +285,7 @@ namespace CrayLdr
             truePeakOffset += chunk;
         }
 
-        double sumL = 0.0, sumR = 0.0, sumMono = 0.0;
-        double cross = 0.0;
-        double sumSide = 0.0, sumMid = 0.0;
+        double sumL = 0.0, sumR = 0.0;
         float blockPeakL = 0.0f, blockPeakR = 0.0f;
         std::uint64_t newClipEvents = 0;
 
@@ -319,10 +323,40 @@ namespace CrayLdr
                 crestEnergyAccum = 0.0;
                 crestPeakAccum = 0.0f;
             }
-            sumMono += mid * mid;
-            cross += ld * rd;
-            sumMid += mid * mid;
-            sumSide += side * side;
+            // Integrate over 400 ms so stereo metrics do not jump with 5–12 ms DAW blocks.
+            stereoSumL += ld * ld;
+            stereoSumR += rd * rd;
+            stereoCross += ld * rd;
+            stereoSumMono += mid * mid;
+            stereoSumMid += mid * mid;
+            stereoSumSide += side * side;
+            if (++stereoSamplesAccum >= stereoWindowSamples)
+            {
+                const double n = static_cast<double>(stereoSamplesAccum);
+                const double denom = std::sqrt(std::max(kEpsilon, stereoSumL * stereoSumR));
+                const double lRms = std::sqrt(stereoSumL / n);
+                const double rRms = std::sqrt(stereoSumR / n);
+                const double midRms = std::sqrt(stereoSumMid / n);
+                const double sideRms = std::sqrt(stereoSumSide / n);
+                const double width = (midRms + sideRms) > 1.0e-10
+                    ? 200.0 * sideRms / (midRms + sideRms) : 0.0;
+                const double stereoRms = std::sqrt(0.5 * (stereoSumL + stereoSumR) / n);
+                const double monoRms = std::sqrt(stereoSumMono / n);
+                const double monoLoss = toDb(static_cast<float>(stereoRms))
+                                      - toDb(static_cast<float>(monoRms));
+                correlation.store(static_cast<float>(juce::jlimit(-1.0, 1.0, stereoCross / denom)),
+                                  std::memory_order_relaxed);
+                balanceDb.store(juce::jlimit(-24.0f, 24.0f,
+                    toDb(static_cast<float>(rRms)) - toDb(static_cast<float>(lRms))),
+                    std::memory_order_relaxed);
+                widthPercent.store(static_cast<float>(juce::jlimit(0.0, 200.0, width)),
+                                   std::memory_order_relaxed);
+                monoLossDb.store(static_cast<float>(juce::jlimit(-100.0, 24.0, monoLoss)),
+                                 std::memory_order_relaxed);
+                stereoSamplesAccum = 0;
+                stereoSumL = stereoSumR = stereoCross = 0.0;
+                stereoSumMid = stereoSumSide = stereoSumMono = 0.0;
+            }
 
             if (++vectorDecimationCounter >= vectorDecimation)
             {
@@ -348,8 +382,6 @@ namespace CrayLdr
         const float meanL = static_cast<float>(sumL * invN);
         const float meanR = static_cast<float>(sumR * invN);
         const float meanStereo = static_cast<float>((sumL + sumR) * (0.5 * invN));
-        const float meanMono = static_cast<float>(sumMono * invN);
-        const double denom = std::sqrt(std::max(kEpsilon, sumL * sumR));
 
         peakL.store(blockPeakL, std::memory_order_relaxed);
         peakR.store(blockPeakR, std::memory_order_relaxed);
@@ -359,25 +391,26 @@ namespace CrayLdr
         truePeakR.store(blockTruePeakR, std::memory_order_relaxed);
         storePeak(truePeakHoldL, blockTruePeakL);
         storePeak(truePeakHoldR, blockTruePeakR);
-        rmsL.store(std::sqrt(meanL), std::memory_order_relaxed);
-        rmsR.store(std::sqrt(meanR), std::memory_order_relaxed);
-        rmsStereo.store(std::sqrt(meanStereo), std::memory_order_relaxed);
-        correlation.store(static_cast<float>(juce::jlimit(-1.0, 1.0, cross / denom)), std::memory_order_relaxed);
-
-        const float lDb = toDb(std::sqrt(meanL));
-        const float rDb = toDb(std::sqrt(meanR));
-        balanceDb.store(juce::jlimit(-24.0f, 24.0f, rDb - lDb), std::memory_order_relaxed);
-
-        const double midRms = std::sqrt(sumMid * invN);
-        const double sideRms = std::sqrt(sumSide * invN);
-        const double width = (midRms + sideRms) > 1.0e-10
-            ? 200.0 * sideRms / (midRms + sideRms) : 0.0;
-        widthPercent.store(static_cast<float>(juce::jlimit(0.0, 200.0, width)), std::memory_order_relaxed);
-
-        const double monoDb = toDb(std::sqrt(std::max(0.0f, meanMono)));
-        const double stereoDb = toDb(std::sqrt(std::max(0.0f, meanStereo)));
-        monoLossDb.store(static_cast<float>(juce::jlimit(-100.0, 24.0, stereoDb - monoDb)), std::memory_order_relaxed);
-
+        // 750 ms power-domain smoothing makes the displayed RMS a readable estimate,
+        // independent of small DAW audio-block sizes. The processor freezes it on transport stop.
+        const double blockDuration = static_cast<double>(count) / juce::jmax(1.0, sampleRate);
+        const double rmsAlpha = 1.0 - std::exp(-blockDuration / 0.75);
+        if (!hasRmsSmoothData)
+        {
+            rmsSmoothLPower = meanL;
+            rmsSmoothRPower = meanR;
+            rmsSmoothStereoPower = meanStereo;
+            hasRmsSmoothData = true;
+        }
+        else
+        {
+            rmsSmoothLPower += rmsAlpha * (meanL - rmsSmoothLPower);
+            rmsSmoothRPower += rmsAlpha * (meanR - rmsSmoothRPower);
+            rmsSmoothStereoPower += rmsAlpha * (meanStereo - rmsSmoothStereoPower);
+        }
+        rmsL.store(static_cast<float>(std::sqrt(std::max(0.0, rmsSmoothLPower))), std::memory_order_relaxed);
+        rmsR.store(static_cast<float>(std::sqrt(std::max(0.0, rmsSmoothRPower))), std::memory_order_relaxed);
+        rmsStereo.store(static_cast<float>(std::sqrt(std::max(0.0, rmsSmoothStereoPower))), std::memory_order_relaxed);
         if (newClipEvents > 0) clipEvents.fetch_add(newClipEvents, std::memory_order_relaxed);
         samplesProcessed.fetch_add(static_cast<std::uint64_t>(count), std::memory_order_relaxed);
         processSpectrum(left, right, count);

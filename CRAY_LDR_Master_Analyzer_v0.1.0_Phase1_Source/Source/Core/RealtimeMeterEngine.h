@@ -71,8 +71,15 @@ namespace CrayLdr
         juce::AudioBuffer<float> truePeakInputBuffer;
         int maximumBlockSize = 512;
         std::atomic<float> rmsL { 0.0f }, rmsR { 0.0f }, rmsStereo { 0.0f };
+        // Smoothed power prevents the RMS readout from flickering with host block boundaries.
+        double rmsSmoothLPower = 0.0, rmsSmoothRPower = 0.0, rmsSmoothStereoPower = 0.0;
+        bool hasRmsSmoothData = false;
         std::atomic<float> correlation { 0.0f }, balanceDb { 0.0f };
         std::atomic<float> widthPercent { 0.0f }, monoLossDb { 0.0f };
+        // 400 ms stereo-image integration avoids callback-size-dependent readings.
+        std::uint64_t stereoWindowSamples = 19200, stereoSamplesAccum = 0;
+        double stereoSumL = 0.0, stereoSumR = 0.0, stereoCross = 0.0;
+        double stereoSumMid = 0.0, stereoSumSide = 0.0, stereoSumMono = 0.0;
         static constexpr int truePeakHistorySize = 30;
         std::atomic<float> crestFactorDb { -100.0f };
         std::atomic<bool> hasCrestFactorData { false };

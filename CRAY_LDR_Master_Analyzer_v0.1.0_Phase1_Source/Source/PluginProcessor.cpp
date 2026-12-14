@@ -12,6 +12,8 @@ namespace CrayLdr
 
     void CrayLdrMasterAnalyzerProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     {
+        lastPlayheadSamplePosition = 0;
+        hasLastPlayheadSamplePosition = false;
         meterEngine.prepare(sampleRate, samplesPerBlock);
     }
 
@@ -31,8 +33,35 @@ namespace CrayLdr
         juce::ScopedNoDenormals noDenormals;
         juce::ignoreUnused(midiMessages);
 
-        // Analysis reads input samples only; the audio signal remains untouched.
-        meterEngine.processBlock(buffer);
+        // Use the host transport flag when available. Some plugin wrappers return
+        // a valid Position but leave isPlaying false; in that case, advancing DAW
+        // sample position proves playback is running. A stationary playhead freezes
+        // the meters immediately, including residual audio/reverb tails after Stop.
+        bool transportIsPlaying = true; // Fallback for hosts with no playhead information.
+        if (auto* playHead = getPlayHead())
+        {
+            const auto position = playHead->getPosition();
+            if (position.hasValue())
+            {
+                transportIsPlaying = position->getIsPlaying();
+                if (const auto samplePosition = position->getTimeInSamples())
+                {
+                    if (hasLastPlayheadSamplePosition)
+                    {
+                        const auto delta = *samplePosition - lastPlayheadSamplePosition;
+                        const auto maxExpectedAdvance =
+                            static_cast<std::int64_t>(juce::jmax(1, buffer.getNumSamples())) * 2;
+                        if (delta > 0 && delta <= maxExpectedAdvance)
+                            transportIsPlaying = true;
+                    }
+                    lastPlayheadSamplePosition = *samplePosition;
+                    hasLastPlayheadSamplePosition = true;
+                }
+            }
+        }
+
+        if (transportIsPlaying)
+            meterEngine.processBlock(buffer);
 
         // STRICT PASS-THROUGH: Do not alter audio in any way.
         const auto totalNumInputChannels  = getTotalNumInputChannels();

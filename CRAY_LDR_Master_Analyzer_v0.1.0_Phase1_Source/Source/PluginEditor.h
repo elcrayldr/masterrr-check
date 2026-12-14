@@ -11,6 +11,7 @@
 #include "UI/Components/SpectrumPanel.h"
 #include "UI/Components/AlertsHistoryBar.h"
 #include "UI/Components/SettingsOverlay.h"
+#include "UI/Components/DiagnosticGuidePanel.h"
 
 namespace CrayLdr
 {
@@ -40,6 +41,7 @@ namespace CrayLdr
         TonalBalancePanel tonalPanel;
         SpectrumPanel     spectrumPanel;
         AlertsHistoryBar  alertsBar;
+        DiagnosticGuidePanel guidePanel;
         SettingsOverlay   settingsOverlay;
 
         AnalysisSnapshot heldSnapshot;

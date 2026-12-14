@@ -45,6 +45,10 @@ namespace CrayLdr
     private:
         SessionState sessionState;
         RealtimeMeterEngine meterEngine;
+        // Some hosts expose a valid playhead Position but fail to set isPlaying.
+        // Track advancing sample position as a second transport-state signal.
+        std::int64_t lastPlayheadSamplePosition = 0;
+        bool hasLastPlayheadSamplePosition = false;
 
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(CrayLdrMasterAnalyzerProcessor)
     };
