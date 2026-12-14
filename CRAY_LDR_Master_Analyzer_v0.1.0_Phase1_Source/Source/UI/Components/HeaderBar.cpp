@@ -9,7 +9,7 @@ namespace CrayLdr
         prevPresetBtn.onClick = [this] { if (callbacks.onPresetStep) callbacks.onPresetStep(-1); };
         addAndMakeVisible(prevPresetBtn);
 
-        presetBox.setTooltip("Perfil orientativo de objetivos configurables");
+        presetBox.setTooltip("Selecciona el objetivo de loudness y True Peak. LUFS integrado se compara con la meta; no es una norma universal.");
         const auto& profiles = Presets::getFactoryProfiles();
         for (size_t i = 0; i < profiles.size(); ++i)
             presetBox.addItem("PRESET: " + juce::String(profiles[i].name), static_cast<int>(i) + 1);
@@ -24,9 +24,9 @@ namespace CrayLdr
         nextPresetBtn.onClick = [this] { if (callbacks.onPresetStep) callbacks.onPresetStep(1); };
         addAndMakeVisible(nextPresetBtn);
 
-        configureViewTab(minimalBtn,   "MINIMAL",   "Vista panoramica compacta de supervision rapida", ViewMode::Minimal);
-        configureViewTab(standardBtn,  "ESTANDAR",  "Vista equilibrada de cuatro paneles principales", ViewMode::Standard);
-        configureViewTab(precisionBtn, "PRECISION", "Vista completa con espectro FFT, modos L/R y M/S y Freeze", ViewMode::Precision);
+        configureViewTab(minimalBtn,   "MINIMAL",   "Vista compacta para supervisión rápida de niveles.", ViewMode::Minimal);
+        configureViewTab(standardBtn,  "ESTÁNDAR",  "Vista principal: loudness, picos, estéreo y bandas.", ViewMode::Standard);
+        configureViewTab(precisionBtn, "PRECISIÓN", "Vista completa con espectro FFT, modos L/R y M/S y congelación.", ViewMode::Precision);
 
         captureBtn.setTooltip("Captura una nueva estimación y congela todos los valores para poder leerlos. Cada pulsación sustituye la captura anterior.");
         captureBtn.onClick = [this] { if (callbacks.onCaptureClicked) callbacks.onCaptureClicked(); };
@@ -37,7 +37,7 @@ namespace CrayLdr
         addAndMakeVisible(liveBtn);
 
         monoBtn.setClickingTogglesState(true);
-        monoBtn.setTooltip("Activa la comprobacion visual de suma mono");
+        monoBtn.setTooltip("Activa la comprobación de compatibilidad mono y ayuda a detectar cancelaciones.");
         monoBtn.onClick = [this] { if (callbacks.onMonoToggled) callbacks.onMonoToggled(); };
         addAndMakeVisible(monoBtn);
 
@@ -46,11 +46,11 @@ namespace CrayLdr
         refBtn.setTooltip("No disponible: todavía no hay una curva de referencia cargada.");
         addAndMakeVisible(refBtn);
 
-        settingsBtn.setTooltip("Configuracion de objetivos, tolerancias y avisos");
+        settingsBtn.setTooltip("Configura objetivo LUFS integrado, límite True Peak, tolerancias y avisos.");
         settingsBtn.onClick = [this] { if (callbacks.onSettingsClicked) callbacks.onSettingsClicked(); };
         addAndMakeVisible(settingsBtn);
 
-        resetBtn.setTooltip("Reinicia medidores, peak hold e historial");
+        resetBtn.setTooltip("Reinicia mediciones acumuladas, picos retenidos y el historial de la sesión.");
         resetBtn.onClick = [this] { if (callbacks.onResetClicked) callbacks.onResetClicked(); };
         addAndMakeVisible(resetBtn);
     }
