@@ -83,7 +83,7 @@ set(CRAY_SOURCES
     Source/UI/Components/TonalBalancePanel.h
     Source/UI/Components/SpectrumPanel.cpp
     Source/UI/Components/SpectrumPanel.h
-    Source/UI/Components/AlertsHistoryBar.cpp
+    Source/UI/Components/DiagnosticGuidePanel.cpp\n    Source/UI/Components/DiagnosticGuidePanel.h\n    Source/UI/Components/AlertsHistoryBar.cpp
     Source/UI/Components/AlertsHistoryBar.h
     Source/UI/Components/SettingsOverlay.cpp
     Source/UI/Components/SettingsOverlay.h
