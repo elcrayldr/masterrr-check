@@ -265,8 +265,8 @@ namespace CrayLdr
                 entry.clipEvents = static_cast<int>(juce::jmin<std::uint64_t>(realtime.clipEvents, 2147483647u));
 
                 const bool peakOver = entry.truePeakDb >= target.truePeakLimitDb;
-                const bool loudnessOut = entry.hasShortTermLufs
-                    && std::abs(entry.lufsShortTerm - target.targetLufs) > target.lufsToleranceLu;
+                const bool loudnessOut = entry.hasIntegratedLufs
+                    && std::abs(entry.lufsIntegrated - target.targetLufs) > target.lufsToleranceLu;
                 const bool phaseRisk = entry.correlation < target.minCorrelation;
                 if (entry.clipEvents > 0 || peakOver)
                 {
@@ -388,6 +388,7 @@ namespace CrayLdr
             stereoPanel.setBounds(area.removeFromLeft(w3)); area.removeFromLeft(gap);
             tonalPanel.setBounds(area.removeFromLeft(w4));
             alertsBar.setBounds(alertsArea);
+            guidePanel.setBounds(guideArea);
         }
         else
         {
@@ -416,6 +417,7 @@ namespace CrayLdr
             stereoPanel.setBounds(topRow.removeFromLeft(w3)); topRow.removeFromLeft(gap);
             tonalPanel.setBounds(topRow.removeFromLeft(w4));
             alertsBar.setBounds(alertsArea);
+            guidePanel.setBounds(guideArea);
             spectrumPanel.setBounds(area);
         }
         settingsOverlay.setBounds(getLocalBounds());
