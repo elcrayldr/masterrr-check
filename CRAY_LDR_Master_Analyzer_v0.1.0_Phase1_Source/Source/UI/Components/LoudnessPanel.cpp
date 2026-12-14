@@ -27,9 +27,9 @@ namespace CrayLdr
         const float integratedDiff = metrics.integratedLufs - activeTarget.targetLufs;
         juce::Colour lufsColour = Palette::textMuted;
         juce::String stateText = "SIN DATOS";
-        if (metrics.hasValidData || metrics.hasShortTermLufsData)
+        if (metrics.hasValidData || metrics.hasIntegratedLufsData)
         {
-            if (std::abs(shortDiff) <= activeTarget.lufsToleranceLu)
+            if (std::abs(integratedDiff) <= activeTarget.lufsToleranceLu)
             {
                 lufsColour = Palette::okGreen;
                 stateText = "EN RANGO";
