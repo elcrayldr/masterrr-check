@@ -84,14 +84,14 @@ namespace CrayLdr
         {
             snap.peaks.samplePeakL = realtime.samplePeakLDb;
             snap.peaks.samplePeakR = realtime.samplePeakRDb;
-            snap.peaks.samplePeakMax = juce::jmax(realtime.samplePeakLDb, realtime.samplePeakRDb);
+            snap.peaks.samplePeakMax = juce::jmax(realtime.peakHoldLDb, realtime.peakHoldRDb);
             snap.peaks.peakHoldL = realtime.peakHoldLDb;
             snap.peaks.peakHoldR = realtime.peakHoldRDb;
             snap.peaks.clipCount = static_cast<int>(juce::jmin<std::uint64_t>(realtime.clipEvents, 2147483647u));
             snap.peaks.isClipping = realtime.clipEvents > 0;
             snap.peaks.truePeakL = realtime.truePeakLDb;
             snap.peaks.truePeakR = realtime.truePeakRDb;
-            snap.peaks.truePeakMax = juce::jmax(realtime.truePeakLDb, realtime.truePeakRDb);
+            snap.peaks.truePeakMax = juce::jmax(realtime.truePeakHoldLDb, realtime.truePeakHoldRDb);
             snap.peaks.truePeakHoldMax = juce::jmax(realtime.truePeakHoldLDb, realtime.truePeakHoldRDb);
             snap.peaks.hasValidData = true;
             snap.peaks.hasTruePeakData = true;
@@ -144,7 +144,7 @@ namespace CrayLdr
                 snap.tonal.bands[band].name = tonalNames[band];
                 snap.tonal.bands[band].freqRange = tonalRanges[band];
                 snap.tonal.bands[band].levelDbfs = realtime.tonalBandDbfs[band];
-                snap.tonal.bands[band].status = realtime.hasBandData ? AlertSeverity::Ok : AlertSeverity::NoData;
+                snap.tonal.bands[band].status = AlertSeverity::NoData; // No universal dBFS ceiling without a loaded reference curve.
             }
             snap.spectrum.liveDbLR = realtime.spectrumLrDb;
             snap.spectrum.liveDbMid = realtime.spectrumMidDb;
@@ -154,7 +154,7 @@ namespace CrayLdr
             // Build alerts from live measurements and respect the user's alert switches.
             const auto& target = state.getActiveTarget();
             const auto& alertSettings = state.getAlertSettings();
-            const float truePeakMax = juce::jmax(realtime.truePeakLDb, realtime.truePeakRDb);
+            const float truePeakMax = juce::jmax(realtime.truePeakHoldLDb, realtime.truePeakHoldRDb);
             if (alertSettings.warnClipping && realtime.clipEvents > 0)
                 snap.alerts.push_back({ "CLIP", "CLIPPING", "Se han detectado muestras por encima de -0.01 dBFS.", AlertSeverity::Error });
             if (alertSettings.warnTruePeakExceeded && truePeakMax >= target.truePeakLimitDb)
