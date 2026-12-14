@@ -12,6 +12,8 @@ namespace CrayLdr
 
     void CrayLdrMasterAnalyzerProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     {
+        lastPlayheadSamplePosition = 0;
+        hasLastPlayheadSamplePosition = false;
         meterEngine.prepare(sampleRate, samplesPerBlock);
     }
 
@@ -31,20 +33,33 @@ namespace CrayLdr
         juce::ScopedNoDenormals noDenormals;
         juce::ignoreUnused(midiMessages);
 
-        // Prefer the host transport state, but do not trust a stale/incorrect
-        // stopped flag when the host is still delivering real audio (some plugin
-        // wrappers report this inconsistently). Silence while stopped is ignored,
-        // so the last complete measurement remains frozen instead of decaying.
-        bool transportIsPlaying = true; // Fallback when the host exposes no playhead.
+        // Use the host transport flag when available. Some plugin wrappers return
+        // a valid Position but leave isPlaying false; in that case, advancing DAW
+        // sample position proves playback is running. A stationary playhead freezes
+        // the meters immediately, including residual audio/reverb tails after Stop.
+        bool transportIsPlaying = true; // Fallback for hosts with no playhead information.
         if (auto* playHead = getPlayHead())
         {
             const auto position = playHead->getPosition();
             if (position.hasValue())
+            {
                 transportIsPlaying = position->getIsPlaying();
+                if (const auto samplePosition = position->getTimeInSamples())
+                {
+                    if (hasLastPlayheadSamplePosition)
+                    {
+                        const auto delta = *samplePosition - lastPlayheadSamplePosition;
+                        const auto maxExpectedAdvance =
+                            static_cast<std::int64_t>(juce::jmax(1, buffer.getNumSamples())) * 2;
+                        if (delta > 0 && delta <= maxExpectedAdvance)
+                            transportIsPlaying = true;
+                    }
+                    lastPlayheadSamplePosition = *samplePosition;
+                    hasLastPlayheadSamplePosition = true;
+                }
+            }
         }
 
-        // The user expects a true transport snapshot: once playback stops,
-        // freeze every meter immediately, including reverb tails and residual buffers.
         if (transportIsPlaying)
             meterEngine.processBlock(buffer);
 
