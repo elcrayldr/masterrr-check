@@ -14,7 +14,8 @@ namespace CrayLdr
             std::function<void(ViewMode)> onViewChanged;
             std::function<void(int)>      onPresetSelected;
             std::function<void(int)>      onPresetStep;
-            std::function<void()>         onHoldToggled;
+            std::function<void()>         onCaptureClicked;
+            std::function<void()>         onLiveClicked;
             std::function<void()>         onMonoToggled;
             std::function<void()>         onReferenceToggled;
             std::function<void()>         onSettingsClicked;
@@ -41,7 +42,8 @@ namespace CrayLdr
         juce::TextButton standardBtn  { "ESTANDAR" };
         juce::TextButton precisionBtn { "PRECISION" };
 
-        juce::TextButton holdBtn     { "HOLD" };
+        juce::TextButton captureBtn  { "ANALIZAR" };
+        juce::TextButton liveBtn     { "EN VIVO" };
         juce::TextButton monoBtn     { "MONO" };
         juce::TextButton refBtn      { "REF" };
         juce::TextButton settingsBtn { "CFG" };
