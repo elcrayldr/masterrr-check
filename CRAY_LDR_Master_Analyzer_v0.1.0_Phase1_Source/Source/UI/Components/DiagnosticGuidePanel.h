@@ -6,7 +6,7 @@
 
 namespace CrayLdr
 {
-    class DiagnosticGuidePanel final : public juce::Component
+    class DiagnosticGuidePanel final : public juce::Component, public juce::SettableTooltipClient
     {
     public:
         DiagnosticGuidePanel();
