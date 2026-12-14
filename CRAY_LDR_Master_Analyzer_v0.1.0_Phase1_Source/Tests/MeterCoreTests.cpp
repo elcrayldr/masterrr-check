@@ -139,6 +139,42 @@ int main()
     passed &= check(snapshot.monoLossDb > 20.0f, "polarity-inverted stereo reports severe mono loss");
     passed &= check(snapshot.bandStereo[1] > 0.99f, "anti-phase band is reported as fully Side energy");
 
+    // Unequal channel levels must be reflected in the stereo balance readout.
+    engine.reset();
+    juce::AudioBuffer<float> imbalanced(2, 48000);
+    constexpr double rightGainMinus3dB = 0.7079458;
+    for (int i = 0; i < imbalanced.getNumSamples(); ++i)
+    {
+        const double phase = juce::MathConstants<double>::twoPi * 1000.0
+            * static_cast<double>(i) / 48000.0;
+        imbalanced.setSample(0, i, 0.1f * static_cast<float>(std::sin(phase)));
+        imbalanced.setSample(1, i, static_cast<float>(0.1 * rightGainMinus3dB * std::sin(phase)));
+    }
+    engine.processBlock(imbalanced);
+    snapshot = engine.readSnapshot();
+    passed &= check(near(snapshot.balanceDb, -3.0f, 0.10f),
+                    "stereo balance reports right channel 3 dB below left");
+    passed &= check(near(snapshot.correlation, 1.0f, 0.001f),
+                    "level-imbalanced but phase-coherent stereo remains fully correlated");
+
+    // Orthogonal integer-cycle tones approximate an uncorrelated stereo programme.
+    engine.reset();
+    juce::AudioBuffer<float> uncorrelated(2, 48000);
+    for (int i = 0; i < uncorrelated.getNumSamples(); ++i)
+    {
+        const double t = static_cast<double>(i) / 48000.0;
+        uncorrelated.setSample(0, i, 0.1f * static_cast<float>(
+            std::sin(juce::MathConstants<double>::twoPi * 997.0 * t)));
+        uncorrelated.setSample(1, i, 0.1f * static_cast<float>(
+            std::sin(juce::MathConstants<double>::twoPi * 1301.0 * t)));
+    }
+    engine.processBlock(uncorrelated);
+    snapshot = engine.readSnapshot();
+    passed &= check(std::abs(snapshot.correlation) < 0.01f,
+                    "orthogonal stereo tones produce near-zero correlation");
+    passed &= check(near(snapshot.widthPercent, 100.0f, 1.0f),
+                    "equal-energy uncorrelated stereo produces approximately 100 percent width");
+
     // A programme with two stable loudness regions must produce non-zero LRA.
     engine.reset();
     juce::AudioBuffer<float> dynamic(2, 48000 * 8);
