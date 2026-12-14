@@ -28,7 +28,7 @@ namespace CrayLdr
         configureViewTab(standardBtn,  "ESTÁNDAR",  "Vista principal: loudness, picos, estéreo y bandas.", ViewMode::Standard);
         configureViewTab(precisionBtn, "PRECISIÓN", "Vista completa con espectro FFT, modos L/R y M/S y congelación.", ViewMode::Precision);
 
-        captureBtn.setTooltip("Captura una nueva estimación y congela todos los valores para poder leerlos. Cada pulsación sustituye la captura anterior.");
+        captureBtn.setTooltip("Captura una nueva estimación y congela todos los valores. Para LUFS I y pico máximo, reproduce el tema completo desde el inicio y pulsa al terminar; cada pulsación sustituye la captura anterior.");
         captureBtn.onClick = [this] { if (callbacks.onCaptureClicked) callbacks.onCaptureClicked(); };
         addAndMakeVisible(captureBtn);
 
@@ -50,7 +50,7 @@ namespace CrayLdr
         settingsBtn.onClick = [this] { if (callbacks.onSettingsClicked) callbacks.onSettingsClicked(); };
         addAndMakeVisible(settingsBtn);
 
-        resetBtn.setTooltip("Reinicia mediciones acumuladas, picos retenidos y el historial de la sesión.");
+        resetBtn.setTooltip("Antes de analizar otro tema, reinicia loudness integrado, picos retenidos y el historial de la sesión.");
         resetBtn.onClick = [this] { if (callbacks.onResetClicked) callbacks.onResetClicked(); };
         addAndMakeVisible(resetBtn);
     }
