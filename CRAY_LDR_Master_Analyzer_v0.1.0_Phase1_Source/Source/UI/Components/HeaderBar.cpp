@@ -31,12 +31,12 @@ namespace CrayLdr
         // Measurement is restarted by clicking the main LUFS I readout, not by a capture control.
         captureBtn.setVisible(false);
         captureBtn.onClick = [this] { if (callbacks.onCaptureClicked) callbacks.onCaptureClicked(); };
-        addAndMakeVisible(captureBtn);
+        addChildComponent(captureBtn);
 
         // There is no manual LIVE/HOLD mode in the automatic measurement workflow.
         liveBtn.setVisible(false);
         liveBtn.onClick = [this] { if (callbacks.onLiveClicked) callbacks.onLiveClicked(); };
-        addAndMakeVisible(liveBtn);
+        addChildComponent(liveBtn);
 
         monoBtn.setClickingTogglesState(true);
         monoBtn.setTooltip("Activa la comprobación de compatibilidad mono y ayuda a detectar cancelaciones.");
@@ -81,8 +81,6 @@ namespace CrayLdr
         standardBtn.setToggleState(activeView == ViewMode::Standard, juce::dontSendNotification);
         precisionBtn.setToggleState(activeView == ViewMode::Precision, juce::dontSendNotification);
 
-        captureBtn.setToggleState(state.isHoldEnabled(), juce::dontSendNotification);
-        liveBtn.setToggleState(!state.isHoldEnabled(), juce::dontSendNotification);
         monoBtn.setToggleState(state.isMonoCheckEnabled(), juce::dontSendNotification);
         refBtn.setToggleState(false, juce::dontSendNotification);
         settingsBtn.setToggleState(state.isSettingsOpen(), juce::dontSendNotification);
@@ -134,8 +132,6 @@ namespace CrayLdr
         settingsBtn.setBounds(rx - 40, cy, 40, 26); rx -= 46;
         refBtn.setBounds(rx - 42, cy, 42, 26); rx -= 48;
         monoBtn.setBounds(rx - 52, cy, 52, 26); rx -= 58;
-        liveBtn.setBounds(rx - 64, cy, 64, 26); rx -= 70;
-        captureBtn.setBounds(rx - 82, cy, 82, 26); rx -= 88;
 
         // View tabs
         const int tabW = 78;
