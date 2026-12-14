@@ -14,7 +14,7 @@ namespace CrayLdr
               [this]                { auto& s = processor.getSessionState(); s.setMonoCheckEnabled(!s.isMonoCheckEnabled()); syncAllComponents(); },
               [this]                { auto& s = processor.getSessionState(); s.setReferenceVisible(!s.isReferenceVisible()); syncAllComponents(); },
               [this]                { auto& s = processor.getSessionState(); s.setSettingsOpen(!s.isSettingsOpen()); syncAllComponents(); },
-              [this]                { processor.resetAnalysis(); syncAllComponents(); }
+              [this]                { auto& s = processor.getSessionState(); s.setHoldEnabled(false); hasHeldSnapshot = false; processor.resetAnalysis(); syncAllComponents(); }
           }),
           spectrumPanel({
               [this](SpectrumMode m) { processor.getSessionState().setSpectrumMode(m); syncAllComponents(); },
