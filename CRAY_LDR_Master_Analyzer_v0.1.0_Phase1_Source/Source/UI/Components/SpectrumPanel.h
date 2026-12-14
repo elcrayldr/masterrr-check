@@ -6,7 +6,7 @@
 
 namespace CrayLdr
 {
-    class SpectrumPanel final : public juce::Component
+    class SpectrumPanel final : public juce::Component, public juce::SettableTooltipClient
     {
     public:
         struct Callbacks
