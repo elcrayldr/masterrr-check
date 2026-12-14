@@ -76,7 +76,8 @@ namespace CrayLdr
         g.setFont(CrayLookAndFeel::makeFont(11.0f, true, true));
         if (data.peaks.hasTruePeakData)
         {
-            const float over = data.peaks.truePeakMax - activeTarget.truePeakLimitDb;
+            const float measuredTruePeak = data.peaks.truePeakHoldMax;
+            const float over = measuredTruePeak - activeTarget.truePeakLimitDb;
             const bool inRange = over <= 0.0f;
             g.setColour(inRange ? Palette::okGreen : Palette::warnRed);
             g.drawText(juce::String(measuredTruePeak, 1) + " dBTP / LIMITE "
