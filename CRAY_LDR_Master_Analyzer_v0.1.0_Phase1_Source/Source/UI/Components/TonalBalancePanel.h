@@ -5,7 +5,7 @@
 
 namespace CrayLdr
 {
-    class TonalBalancePanel final : public juce::Component
+    class TonalBalancePanel final : public juce::Component, public juce::SettableTooltipClient
     {
     public:
         TonalBalancePanel();
