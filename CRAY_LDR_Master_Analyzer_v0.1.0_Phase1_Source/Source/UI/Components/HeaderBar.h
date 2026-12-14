@@ -23,7 +23,7 @@ namespace CrayLdr
 
         explicit HeaderBar(Callbacks cb);
 
-        void syncFromState(const SessionState& state, bool isSimulated);
+        void syncFromState(const SessionState& state);
         void paint(juce::Graphics& g) override;
         void resized() override;
 
@@ -32,7 +32,6 @@ namespace CrayLdr
 
         Callbacks callbacks;
         ViewMode activeView = ViewMode::Standard;
-        bool showingDemoBadge = true;
 
         juce::TextButton prevPresetBtn { "<" };
         juce::ComboBox   presetBox;

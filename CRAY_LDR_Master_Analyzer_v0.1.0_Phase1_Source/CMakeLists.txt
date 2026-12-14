@@ -65,8 +65,6 @@ set(CRAY_SOURCES
     Source/Core/Presets.h
     Source/Core/SessionState.cpp
     Source/Core/SessionState.h
-    Source/Core/DemoDataGenerator.cpp
-    Source/Core/DemoDataGenerator.h
     Source/Core/RealtimeMeterEngine.cpp
     Source/Core/RealtimeMeterEngine.h
     Source/Core/LoudnessMeter.cpp
@@ -103,7 +101,6 @@ target_compile_definitions(CrayLdrMasterAnalyzer PUBLIC
     JUCE_VST3_CAN_REPLACE_VST2=0
     JUCE_DISPLAY_SPLASH_SCREEN=0
     JUCE_STRICT_REFCOUNTEDPOINTER=1
-    CRAY_PHASE_1_DEMO_DATA=1
 )
 
 target_link_libraries(CrayLdrMasterAnalyzer
@@ -115,4 +112,34 @@ target_link_libraries(CrayLdrMasterAnalyzer
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags
+)
+
+
+# Deterministic DSP smoke tests. Built and executed by the Windows CI workflow.
+juce_add_console_app(CrayLdrMeterCoreTests
+    PRODUCT_NAME "CRAY LDR Meter Core Tests"
+)
+juce_generate_juce_header(CrayLdrMeterCoreTests)
+target_sources(CrayLdrMeterCoreTests PRIVATE
+    Tests/MeterCoreTests.cpp
+    Source/Core/RealtimeMeterEngine.cpp
+    Source/Core/RealtimeMeterEngine.h
+    Source/Core/LoudnessMeter.cpp
+    Source/Core/LoudnessMeter.h
+)
+target_include_directories(CrayLdrMeterCoreTests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/Source
+)
+target_compile_definitions(CrayLdrMeterCoreTests PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JUCE_VST3_CAN_REPLACE_VST2=0
+    JUCE_DISPLAY_SPLASH_SCREEN=0
+    JUCE_UNIT_TESTS=0
+)
+target_link_libraries(CrayLdrMeterCoreTests PRIVATE
+    juce::juce_audio_utils
+    juce::juce_dsp
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_warning_flags
 )

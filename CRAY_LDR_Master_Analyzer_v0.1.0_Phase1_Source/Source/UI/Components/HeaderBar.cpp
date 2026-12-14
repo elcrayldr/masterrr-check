@@ -26,7 +26,7 @@ namespace CrayLdr
 
         configureViewTab(minimalBtn,   "MINIMAL",   "Vista panoramica compacta de supervision rapida", ViewMode::Minimal);
         configureViewTab(standardBtn,  "ESTANDAR",  "Vista equilibrada de cuatro paneles principales", ViewMode::Standard);
-        configureViewTab(precisionBtn, "PRECISION", "Vista completa con espectro FFT y referencias", ViewMode::Precision);
+        configureViewTab(precisionBtn, "PRECISION", "Vista completa con espectro FFT, modos L/R y M/S y Freeze", ViewMode::Precision);
 
         holdBtn.setClickingTogglesState(true);
         holdBtn.setTooltip("Congela las lecturas numericas y medidores");
@@ -39,8 +39,8 @@ namespace CrayLdr
         addAndMakeVisible(monoBtn);
 
         refBtn.setClickingTogglesState(true);
-        refBtn.setTooltip("Muestra u oculta la curva de referencia en el espectro");
-        refBtn.onClick = [this] { if (callbacks.onReferenceToggled) callbacks.onReferenceToggled(); };
+        refBtn.setEnabled(false);
+        refBtn.setTooltip("No disponible: todavía no hay una curva de referencia cargada.");
         addAndMakeVisible(refBtn);
 
         settingsBtn.setTooltip("Configuracion de objetivos, tolerancias y avisos");
@@ -67,10 +67,9 @@ namespace CrayLdr
         addAndMakeVisible(btn);
     }
 
-    void HeaderBar::syncFromState(const SessionState& state, bool isSimulated)
+    void HeaderBar::syncFromState(const SessionState& state)
     {
         activeView = state.getViewMode();
-        showingDemoBadge = isSimulated;
 
         presetBox.setSelectedId(state.getPresetIndex() + 1, juce::dontSendNotification);
         minimalBtn.setToggleState(activeView == ViewMode::Minimal, juce::dontSendNotification);
@@ -79,7 +78,7 @@ namespace CrayLdr
 
         holdBtn.setToggleState(state.isHoldEnabled(), juce::dontSendNotification);
         monoBtn.setToggleState(state.isMonoCheckEnabled(), juce::dontSendNotification);
-        refBtn.setToggleState(state.isReferenceVisible(), juce::dontSendNotification);
+        refBtn.setToggleState(false, juce::dontSendNotification);
         settingsBtn.setToggleState(state.isSettingsOpen(), juce::dontSendNotification);
         repaint();
     }
@@ -107,18 +106,6 @@ namespace CrayLdr
         g.setFont(CrayLookAndFeel::makeFont(12.5f, true, false));
         g.setColour(Palette::textPrimary);
         g.drawText("MASTER ANALYZER", 120, y, 160, h, juce::Justification::centredLeft, false);
-
-        if (showingDemoBadge)
-        {
-            auto badge = juce::Rectangle<float>(278.0f, (h - 16.0f) * 0.5f, 44.0f, 16.0f);
-            g.setColour(Palette::amber.withAlpha(0.14f));
-            g.fillRoundedRectangle(badge, 3.0f);
-            g.setColour(Palette::amber.withAlpha(0.65f));
-            g.drawRoundedRectangle(badge, 3.0f, 1.0f);
-            g.setFont(CrayLookAndFeel::makeFont(8.5f, true, true));
-            g.setColour(Palette::amber);
-            g.drawText("DEMO", badge, juce::Justification::centred, false);
-        }
 
         // Active red underline indicator below selected view tab
         juce::Rectangle<int> activeRect;

@@ -125,7 +125,7 @@ namespace CrayLdr
             g.setFont(CrayLookAndFeel::makeFont(9.0f, true, true));
             g.setColour(Palette::textSecondary);
             drawCorrelationBar(g, barArea.removeFromBottom(7.0f), true);
-            g.drawText("CORR " + juce::String(metrics.correlation, 2), area.removeFromBottom(14), juce::Justification::centred);
+            g.drawText(metrics.hasValidData ? "CORR " + juce::String(metrics.correlation, 2) : "CORR --", area.removeFromBottom(14), juce::Justification::centred);
             drawVectorscope(g, area.toFloat());
             return;
         }
@@ -148,25 +148,25 @@ namespace CrayLdr
         g.drawText("ANCHURA (S/M)", rightCol.removeFromTop(12), juce::Justification::centredLeft);
         g.setFont(CrayLookAndFeel::makeFont(16.0f, true, true));
         g.setColour(Palette::textPrimary);
-        g.drawText(juce::String(juce::roundToInt(metrics.widthPercent)) + " %", rightCol.removeFromTop(20), juce::Justification::centredLeft);
+        g.drawText(metrics.hasValidData ? juce::String(juce::roundToInt(metrics.widthPercent)) + " %" : "-- %", rightCol.removeFromTop(20), juce::Justification::centredLeft);
 
         rightCol.removeFromTop(4);
         g.setFont(CrayLookAndFeel::makeFont(8.5f, true));
         g.setColour(Palette::textSecondary);
         g.drawText("BALANCE L/R", rightCol.removeFromTop(12), juce::Justification::centredLeft);
-        const juce::String balDir = std::abs(metrics.balanceDb) < 0.05f ? "C" : (metrics.balanceDb < 0.0f ? "L" : "R");
+        const juce::String balDir = !metrics.hasValidData ? "--" : (std::abs(metrics.balanceDb) < 0.05f ? "C" : (metrics.balanceDb < 0.0f ? "L" : "R"));
         g.setFont(CrayLookAndFeel::makeFont(13.0f, true, true));
         g.setColour(Palette::textPrimary);
-        g.drawText(juce::String(std::abs(metrics.balanceDb), 1) + " dB " + balDir, rightCol.removeFromTop(18), juce::Justification::centredLeft);
+        g.drawText(metrics.hasValidData ? juce::String(std::abs(metrics.balanceDb), 1) + " dB " + balDir : "-- dB", rightCol.removeFromTop(18), juce::Justification::centredLeft);
 
         rightCol.removeFromTop(4);
         g.setFont(CrayLookAndFeel::makeFont(8.5f, true));
         g.setColour(Palette::textSecondary);
-        g.drawText("CORRELACION  " + juce::String(metrics.correlation, 2), rightCol.removeFromTop(13), juce::Justification::centredLeft);
+        g.drawText(metrics.hasValidData ? "CORRELACION  " + juce::String(metrics.correlation, 2) : "CORRELACION  --", rightCol.removeFromTop(13), juce::Justification::centredLeft);
         drawCorrelationBar(g, rightCol.removeFromTop(9).toFloat(), false);
         rightCol.removeFromTop(14);
 
-        const juce::String monoTxt = monoCheck ? "SUMA MONO ACTIVA" : (metrics.monoCompatible ? "MONO COMPATIBLE" : "RIESGO MONO");
+        const juce::String monoTxt = !metrics.hasValidData ? "SIN DATOS" : (monoCheck ? "SUMA MONO ACTIVA" : (metrics.monoCompatible ? "MONO COMPATIBLE" : "RIESGO MONO"));
         g.setFont(CrayLookAndFeel::makeFont(8.5f, true));
         g.setColour(monoCheck ? Palette::amber : (metrics.monoCompatible ? Palette::okGreen : Palette::warnRed));
         g.drawText(monoTxt, rightCol, juce::Justification::centredLeft);

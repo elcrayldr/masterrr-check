@@ -61,6 +61,9 @@ namespace CrayLdr
         setupToggle(warnLufsBtn);
         setupToggle(warnTpBtn);
         setupToggle(warnClipBtn);
+        warnToneBtn.setButtonText("Aviso tonal (sin referencia)");
+        warnToneBtn.setEnabled(false);
+        warnToneBtn.setTooltip("No disponible: falta una curva tonal de referencia.");
         setupToggle(warnToneBtn);
         setupToggle(warnCorrBtn);
         setupToggle(warnMonoBtn);
@@ -78,7 +81,7 @@ namespace CrayLdr
         warnLufsBtn.setToggleState(a.warnLoudnessOutOfRange, juce::dontSendNotification);
         warnTpBtn.setToggleState(a.warnTruePeakExceeded, juce::dontSendNotification);
         warnClipBtn.setToggleState(a.warnClipping, juce::dontSendNotification);
-        warnToneBtn.setToggleState(a.warnTonalOutOfRange, juce::dontSendNotification);
+        warnToneBtn.setToggleState(false, juce::dontSendNotification);
         warnCorrBtn.setToggleState(a.warnCorrelationIssues, juce::dontSendNotification);
         warnMonoBtn.setToggleState(a.warnMonoRisk, juce::dontSendNotification);
     }

@@ -21,7 +21,23 @@ namespace CrayLdr
 
     void SpectrumPanel::setData(const SpectrumMetrics& m, SpectrumMode mode, bool showReference, bool frozen)
     {
-        metrics = m;
+        if (frozen)
+        {
+            // Capture the first valid frame on entering Freeze; hold until released.
+            if (!hasFrozenMetrics && m.hasValidData)
+            {
+                frozenMetrics = m;
+                hasFrozenMetrics = true;
+            }
+            metrics = hasFrozenMetrics ? frozenMetrics : m;
+        }
+        else
+        {
+            metrics = m;
+            frozenMetrics = m;
+            hasFrozenMetrics = m.hasValidData;
+        }
+
         spectrumMode = mode;
         showRef = showReference;
         isFrozen = frozen;
@@ -39,7 +55,7 @@ namespace CrayLdr
 
         auto area = getLocalBounds().reduced(16, 10);
         auto header = area.removeFromTop(20);
-        CrayLookAndFeel::drawPanelTitle(g, header.removeFromLeft(260), "ESPECTRO Y REFERENCIA");
+        CrayLookAndFeel::drawPanelTitle(g, header.removeFromLeft(260), "ESPECTRO FFT");
 
         // Legend top-right
         auto legend = header.removeFromRight(280);
@@ -47,7 +63,7 @@ namespace CrayLdr
         g.setColour(Palette::brandRed);
         g.fillRect(legend.getX(), legend.getCentreY() - 1, 14, 2);
         g.setColour(Palette::textSecondary);
-        g.drawText(spectrumMode == SpectrumMode::LR ? "Espectro L/R" : "Espectro Mid",
+        g.drawText(spectrumMode == SpectrumMode::LR ? "Espectro L/R" : "Espectro Mid/Side",
                    legend.getX() + 18, legend.getY(), 86, legend.getHeight(), juce::Justification::centredLeft);
 
         if (showRef)

@@ -2,6 +2,7 @@
 
 #include <JuceHeader.h>
 #include <atomic>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -13,6 +14,8 @@ namespace CrayLdr
         float momentaryLufs = -100.0f;
         float shortTermLufs = -100.0f;
         float integratedLufs = -100.0f;
+        float loudnessRangeLu = 0.0f;
+        bool hasLra = false;
         bool hasMomentary = false;
         bool hasShortTerm = false;
         bool hasIntegrated = false;
@@ -41,12 +44,19 @@ namespace CrayLdr
         static float energyToLufs(double energy) noexcept;
         void resetState() noexcept;
         void updateIntegrated() noexcept;
+        void updateLra(float shortTermLufsValue) noexcept;
 
         double sampleRateHz = 48000.0;
         Biquad shelfL, shelfR, highPassL, highPassR;
         std::vector<double> momentaryRing, shortTermRing, integratedBlocks;
+        std::vector<float> lraHistory;
+        static constexpr std::size_t lraHistogramBinCount = 1001;
+        std::array<std::uint32_t, lraHistogramBinCount> lraHistogram {};
+        double lraAbsoluteEnergySum = 0.0;
+        std::size_t lraAbsoluteCount = 0;
         std::size_t momentaryIndex = 0, shortTermIndex = 0, integratedWrite = 0;
         std::size_t integratedCount = 0;
+        std::size_t lraWrite = 0, lraCount = 0;
         std::size_t momentaryWindow = 19200, shortTermWindow = 144000;
         std::size_t hopSamples = 4800, samplesSinceHop = 0;
         std::uint64_t totalSamples = 0;
@@ -55,6 +65,8 @@ namespace CrayLdr
 
         std::atomic<bool> resetRequested { false };
         std::atomic<float> momentaryLufs { -100.0f }, shortTermLufs { -100.0f }, integratedLufs { -100.0f };
+        std::atomic<float> loudnessRangeLu { 0.0f };
+        std::atomic<bool> hasLra { false };
         std::atomic<bool> hasMomentary { false }, hasShortTerm { false }, hasIntegrated { false };
     };
 }

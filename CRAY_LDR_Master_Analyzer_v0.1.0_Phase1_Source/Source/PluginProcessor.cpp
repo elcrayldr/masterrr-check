@@ -49,6 +49,14 @@ namespace CrayLdr
         tree.setProperty("spectrumMode", static_cast<int>(sessionState.getSpectrumMode()), nullptr);
         tree.setProperty("referenceVisible", sessionState.isReferenceVisible(), nullptr);
 
+        const auto& a = sessionState.getAlertSettings();
+        tree.setProperty("warnLoudnessOutOfRange", a.warnLoudnessOutOfRange, nullptr);
+        tree.setProperty("warnTruePeakExceeded", a.warnTruePeakExceeded, nullptr);
+        tree.setProperty("warnTonalOutOfRange", a.warnTonalOutOfRange, nullptr);
+        tree.setProperty("warnCorrelationIssues", a.warnCorrelationIssues, nullptr);
+        tree.setProperty("warnMonoRisk", a.warnMonoRisk, nullptr);
+        tree.setProperty("warnClipping", a.warnClipping, nullptr);
+
         const auto& t = sessionState.getActiveTarget();
         tree.setProperty("targetLufs", t.targetLufs, nullptr);
         tree.setProperty("lufsToleranceLu", t.lufsToleranceLu, nullptr);
@@ -68,7 +76,15 @@ namespace CrayLdr
                 sessionState.applyPreset(tree.getProperty("presetIndex", 0));
                 sessionState.setViewMode(static_cast<ViewMode>(static_cast<int>(tree.getProperty("viewMode", 1))));
                 sessionState.setSpectrumMode(static_cast<SpectrumMode>(static_cast<int>(tree.getProperty("spectrumMode", 0))));
-                sessionState.setReferenceVisible(static_cast<bool>(tree.getProperty("referenceVisible", true)));
+                sessionState.setReferenceVisible(static_cast<bool>(tree.getProperty("referenceVisible", false)));
+
+                auto& a = sessionState.getAlertSettings();
+                a.warnLoudnessOutOfRange = static_cast<bool>(tree.getProperty("warnLoudnessOutOfRange", a.warnLoudnessOutOfRange));
+                a.warnTruePeakExceeded = static_cast<bool>(tree.getProperty("warnTruePeakExceeded", a.warnTruePeakExceeded));
+                a.warnTonalOutOfRange = false; // No reference-curve alert is available in this build.
+                a.warnCorrelationIssues = static_cast<bool>(tree.getProperty("warnCorrelationIssues", a.warnCorrelationIssues));
+                a.warnMonoRisk = static_cast<bool>(tree.getProperty("warnMonoRisk", a.warnMonoRisk));
+                a.warnClipping = static_cast<bool>(tree.getProperty("warnClipping", a.warnClipping));
 
                 auto& t = sessionState.getMutableTarget();
                 t.targetLufs      = static_cast<float>(tree.getProperty("targetLufs", t.targetLufs));
@@ -81,7 +97,6 @@ namespace CrayLdr
     void CrayLdrMasterAnalyzerProcessor::resetAnalysis()
     {
         sessionState.resetSession();
-        demoGenerator.reset();
         meterEngine.reset();
     }
 

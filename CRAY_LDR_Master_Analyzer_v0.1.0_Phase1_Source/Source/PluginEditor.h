@@ -42,8 +42,12 @@ namespace CrayLdr
         AlertsHistoryBar  alertsBar;
         SettingsOverlay   settingsOverlay;
 
+        AnalysisSnapshot heldSnapshot;
+        bool hasHeldSnapshot = false;
+
         juce::Rectangle<int> historyDrawerBounds;
         double lastTickTime = 0.0;
+        double historyAccumulator = 0.0;
 
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(CrayLdrMasterAnalyzerEditor)
     };

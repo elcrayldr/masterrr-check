@@ -47,6 +47,9 @@ namespace CrayLdr
         int   clipEvents     = 0;
         AlertSeverity status = AlertSeverity::NoData;
         std::string note;
+        bool hasIntegratedLufs = false;
+        bool hasShortTermLufs = false;
+        bool hasTruePeak = false;
     };
 
     struct LoudnessMetrics
@@ -65,6 +68,9 @@ namespace CrayLdr
         bool  hasShortTermLufsData  = false;
         bool  hasMomentaryLufsData  = false;
         bool  hasRmsData      = false;
+        bool  hasLraData      = false;
+        bool  hasCrestFactorData = false;
+        bool  hasPsrData      = false;
     };
 
     struct PeakMetrics
@@ -108,8 +114,9 @@ namespace CrayLdr
         std::string name;       // GRAVES, MEDIOS, M. ALTOS, BRILLO
         std::string freqRange;  // e.g. "20–120 Hz"
         float deviationDb   = 0.0f;   // signed deviation relative to reference
-        float toleranceDb   = 3.0f;   // +/- allowed range
+        float toleranceDb   = 3.0f;
         AlertSeverity status = AlertSeverity::NoData;
+        float levelDbfs = -100.0f; // Measured band-limited RMS level in dBFS
     };
 
     struct TonalBalanceMetrics
@@ -118,6 +125,7 @@ namespace CrayLdr
         std::array<TonalBandMetric, 4> bands;
         std::string diagnosticBanner; // e.g. "REVISAR GRAVES" or "BALANCE EN RANGO"
         bool hasValidData = false;
+        bool hasLevelData = false;
     };
 
     struct SpectrumMetrics
@@ -133,7 +141,6 @@ namespace CrayLdr
 
     struct AnalysisSnapshot
     {
-        bool isSimulated = true; // Explicitly marks Phase 1 demo data vs future real DSP
         double sampleRate = 48000.0;
         LoudnessMetrics     loudness;
         PeakMetrics         peaks;

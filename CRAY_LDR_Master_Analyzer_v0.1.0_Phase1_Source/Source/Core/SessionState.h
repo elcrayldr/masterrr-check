@@ -11,7 +11,7 @@ namespace CrayLdr
     {
         bool warnLoudnessOutOfRange = true;
         bool warnTruePeakExceeded   = true;
-        bool warnTonalOutOfRange    = true;
+        bool warnTonalOutOfRange    = false;
         bool warnCorrelationIssues  = true;
         bool warnMonoRisk           = true;
         bool warnClipping           = true;
@@ -72,7 +72,7 @@ namespace CrayLdr
         TargetProfile activeTarget;
         bool          holdEnabled      = false;
         bool          monoCheckEnabled = false;
-        bool          referenceVisible = true;
+        bool          referenceVisible = false;
         bool          spectrumFrozen   = false;
         bool          historyOpen      = false;
         bool          settingsOpen     = false;

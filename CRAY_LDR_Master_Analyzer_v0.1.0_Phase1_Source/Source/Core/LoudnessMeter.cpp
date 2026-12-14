@@ -1,6 +1,7 @@
 #include "LoudnessMeter.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace CrayLdr
@@ -29,33 +30,35 @@ namespace CrayLdr
     LoudnessMeter::Biquad LoudnessMeter::makeHighShelf(double fs, double frequency,
                                                         double gainDb, double q) noexcept
     {
+        // ITU-R BS.1770 K-weighting shelf, derived from the analogue prototype
+        // using the pre-warped bilinear transform. The RBJ cookbook shelf is not
+        // coefficient-equivalent to the normative BS.1770 filter.
         Biquad c;
-        const double a = std::pow(10.0, gainDb / 40.0);
-        const double w0 = 2.0 * kPi * frequency / fs;
-        const double cs = std::cos(w0), sn = std::sin(w0);
-        const double alpha = sn / (2.0 * q);
-        const double twoRootAAlpha = 2.0 * std::sqrt(a) * alpha;
-        const double a0 = (a + 1.0) - (a - 1.0) * cs + twoRootAAlpha;
-        c.b0 = a * ((a + 1.0) + (a - 1.0) * cs + twoRootAAlpha) / a0;
-        c.b1 = -2.0 * a * ((a - 1.0) + (a + 1.0) * cs) / a0;
-        c.b2 = a * ((a + 1.0) + (a - 1.0) * cs - twoRootAAlpha) / a0;
-        c.a1 = 2.0 * ((a - 1.0) - (a + 1.0) * cs) / a0;
-        c.a2 = ((a + 1.0) - (a - 1.0) * cs - twoRootAAlpha) / a0;
+        const double k = std::tan(kPi * frequency / fs);
+        const double vh = std::pow(10.0, gainDb / 20.0);
+        constexpr double vbExponent = 0.4996667741545416;
+        const double vb = std::pow(vh, vbExponent);
+        const double a0 = 1.0 + k / q + k * k;
+        c.b0 = (vh + vb * k / q + k * k) / a0;
+        c.b1 = 2.0 * (k * k - vh) / a0;
+        c.b2 = (vh - vb * k / q + k * k) / a0;
+        c.a1 = 2.0 * (k * k - 1.0) / a0;
+        c.a2 = (1.0 - k / q + k * k) / a0;
         return c;
     }
 
     LoudnessMeter::Biquad LoudnessMeter::makeHighPass(double fs, double frequency, double q) noexcept
     {
+        // ITU-R BS.1770 RLB stage. The numerator is (1 - z^-1)^2;
+        // the bilinear transform determines only the denominator coefficients.
         Biquad c;
-        const double w0 = 2.0 * kPi * frequency / fs;
-        const double cs = std::cos(w0), sn = std::sin(w0);
-        const double alpha = sn / (2.0 * q);
-        const double a0 = 1.0 + alpha;
-        c.b0 = (1.0 + cs) * 0.5 / a0;
-        c.b1 = -(1.0 + cs) / a0;
-        c.b2 = (1.0 + cs) * 0.5 / a0;
-        c.a1 = -2.0 * cs / a0;
-        c.a2 = (1.0 - alpha) / a0;
+        const double k = std::tan(kPi * frequency / fs);
+        const double a0 = 1.0 + k / q + k * k;
+        c.b0 = 1.0;
+        c.b1 = -2.0;
+        c.b2 = 1.0;
+        c.a1 = 2.0 * (k * k - 1.0) / a0;
+        c.a2 = (1.0 - k / q + k * k) / a0;
         return c;
     }
 
@@ -77,6 +80,7 @@ namespace CrayLdr
         momentaryRing.assign(momentaryWindow, 0.0);
         shortTermRing.assign(shortTermWindow, 0.0);
         integratedBlocks.assign(kIntegratedHistoryBlocks, 0.0);
+        lraHistory.assign(36000, -100.0f); // 60 minutes of 10 Hz Short-Term observations
         resetState();
     }
 
@@ -91,10 +95,15 @@ namespace CrayLdr
         // Ring contents are invalidated by resetting the counters; avoid clearing
         // megabytes of history on the audio thread when the user presses RESET.
         momentaryIndex = shortTermIndex = integratedWrite = integratedCount = 0;
+        lraWrite = lraCount = lraAbsoluteCount = 0;
+        lraHistogram.fill(0);
+        lraAbsoluteEnergySum = 0.0;
         samplesSinceHop = 0;
         totalSamples = 0;
         momentaryEnergySum = shortTermEnergySum = 0.0;
         hopsSinceIntegratedUpdate = 0;
+        loudnessRangeLu.store(0.0f, std::memory_order_relaxed);
+        hasLra.store(false, std::memory_order_release);
         momentaryLufs.store(-100.0f, std::memory_order_relaxed);
         shortTermLufs.store(-100.0f, std::memory_order_relaxed);
         integratedLufs.store(-100.0f, std::memory_order_relaxed);
@@ -142,8 +151,18 @@ namespace CrayLdr
                     integratedBlocks[integratedWrite] = e400;
                     integratedWrite = (integratedWrite + 1) % integratedBlocks.size();
                     integratedCount = std::min(integratedCount + 1, integratedBlocks.size());
-                    if (++hopsSinceIntegratedUpdate >= 10 || !hasIntegrated.load(std::memory_order_relaxed))
+                    if (hasIntegrated.load(std::memory_order_relaxed))
                     {
+                        if (++hopsSinceIntegratedUpdate >= 10)
+                        {
+                            hopsSinceIntegratedUpdate = 0;
+                            updateIntegrated();
+                        }
+                    }
+                    else if (energyToLufs(e400) >= kAbsoluteGateLufs)
+                    {
+                        // Start integrated gating as soon as the first valid block arrives;
+                        // avoid repeatedly scanning an all-silent history.
                         hopsSinceIntegratedUpdate = 0;
                         updateIntegrated();
                     }
@@ -151,8 +170,11 @@ namespace CrayLdr
                 if (totalSamples >= shortTermWindow)
                 {
                     const double e3s = shortTermEnergySum / static_cast<double>(shortTermWindow);
-                    shortTermLufs.store(energyToLufs(e3s), std::memory_order_relaxed);
+                    const float shortTermValue = energyToLufs(e3s);
+                    shortTermLufs.store(shortTermValue, std::memory_order_relaxed);
                     hasShortTerm.store(true, std::memory_order_release);
+                    // EBU Tech 3342 requires at least 10 Hz LRA observations.
+                    updateLra(shortTermValue);
                 }
             }
         }
@@ -193,12 +215,106 @@ namespace CrayLdr
         }
     }
 
+    void LoudnessMeter::updateLra(float shortTermLufsValue) noexcept
+    {
+        if (lraHistory.empty() || !std::isfinite(shortTermLufsValue))
+            return;
+
+        constexpr double absoluteGateLufs = -70.0;
+        constexpr double maximumHistogramLufs = 30.0;
+        constexpr double histogramResolution = 0.1;
+
+        const auto histogramBin = [](float value) noexcept
+        {
+            const float clamped = juce::jlimit(-70.0f, 30.0f, value);
+            const int bin = juce::jlimit(0, 1000,
+                static_cast<int>(std::lround((clamped + 70.0f) * 10.0f)));
+            return static_cast<std::size_t>(bin);
+        };
+
+        // Maintain the absolute-gated energy and 0.1 LU histogram incrementally.
+        // This avoids scanning and exponentiating the entire 60-minute history
+        // ten times per second on the audio thread.
+        if (lraCount == lraHistory.size())
+        {
+            const float expired = lraHistory[lraWrite];
+            if (expired >= absoluteGateLufs)
+            {
+                const auto bin = histogramBin(expired);
+                if (lraHistogram[bin] > 0)
+                    --lraHistogram[bin];
+                lraAbsoluteEnergySum -= std::pow(10.0, (static_cast<double>(expired) + 0.691) / 10.0);
+                if (lraAbsoluteCount > 0)
+                    --lraAbsoluteCount;
+            }
+        }
+        else
+        {
+            ++lraCount;
+        }
+
+        lraHistory[lraWrite] = shortTermLufsValue;
+        lraWrite = (lraWrite + 1) % lraHistory.size();
+
+        if (shortTermLufsValue >= absoluteGateLufs)
+        {
+            ++lraHistogram[histogramBin(shortTermLufsValue)];
+            lraAbsoluteEnergySum += std::pow(10.0, (static_cast<double>(shortTermLufsValue) + 0.691) / 10.0);
+            ++lraAbsoluteCount;
+        }
+
+        if (lraAbsoluteCount < 2 || lraAbsoluteEnergySum <= 0.0)
+        {
+            hasLra.store(false, std::memory_order_release);
+            return;
+        }
+
+        const double absoluteGatedLufs =
+            energyToLufs(lraAbsoluteEnergySum / static_cast<double>(lraAbsoluteCount));
+        const double relativeGateLufs = absoluteGatedLufs - 20.0;
+        const double gate = std::max(absoluteGateLufs, relativeGateLufs);
+        const int firstBin = juce::jlimit(0, 1001,
+            static_cast<int>(std::ceil((gate - absoluteGateLufs) / histogramResolution)));
+
+        std::size_t gatedCount = 0;
+        for (int i = firstBin; i < static_cast<int>(lraHistogramBinCount); ++i)
+            gatedCount += lraHistogram[static_cast<std::size_t>(i)];
+
+        if (gatedCount < 2)
+        {
+            hasLra.store(false, std::memory_order_release);
+            return;
+        }
+
+        const auto percentile = [this, gatedCount, firstBin](double fraction) noexcept
+        {
+            const std::size_t target = static_cast<std::size_t>(
+                std::ceil(fraction * static_cast<double>(gatedCount)));
+            std::size_t cumulative = 0;
+            for (int i = firstBin; i < static_cast<int>(lraHistogramBinCount); ++i)
+            {
+                cumulative += lraHistogram[static_cast<std::size_t>(i)];
+                if (cumulative >= target)
+                    return -70.0 + static_cast<double>(i) * 0.1;
+            }
+            return maximumHistogramLufs;
+        };
+
+        const double p10 = percentile(0.10);
+        const double p95 = percentile(0.95);
+        loudnessRangeLu.store(static_cast<float>(std::max(0.0, p95 - p10)),
+                              std::memory_order_relaxed);
+        hasLra.store(true, std::memory_order_release);
+    }
+
     LoudnessSnapshot LoudnessMeter::readSnapshot() const noexcept
     {
         LoudnessSnapshot s;
         s.momentaryLufs = momentaryLufs.load(std::memory_order_relaxed);
         s.shortTermLufs = shortTermLufs.load(std::memory_order_relaxed);
         s.integratedLufs = integratedLufs.load(std::memory_order_relaxed);
+        s.loudnessRangeLu = loudnessRangeLu.load(std::memory_order_relaxed);
+        s.hasLra = hasLra.load(std::memory_order_acquire);
         s.hasMomentary = hasMomentary.load(std::memory_order_acquire);
         s.hasShortTerm = hasShortTerm.load(std::memory_order_acquire);
         s.hasIntegrated = hasIntegrated.load(std::memory_order_acquire);
