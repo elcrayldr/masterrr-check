@@ -56,6 +56,8 @@ namespace CrayLdr
         rmsL.store(0.0f, std::memory_order_relaxed);
         rmsR.store(0.0f, std::memory_order_relaxed);
         rmsStereo.store(0.0f, std::memory_order_relaxed);
+        rmsSmoothLPower = rmsSmoothRPower = rmsSmoothStereoPower = 0.0;
+        hasRmsSmoothData = false;
         correlation.store(0.0f, std::memory_order_relaxed);
         balanceDb.store(0.0f, std::memory_order_relaxed);
         widthPercent.store(0.0f, std::memory_order_relaxed);
@@ -359,9 +361,26 @@ namespace CrayLdr
         truePeakR.store(blockTruePeakR, std::memory_order_relaxed);
         storePeak(truePeakHoldL, blockTruePeakL);
         storePeak(truePeakHoldR, blockTruePeakR);
-        rmsL.store(std::sqrt(meanL), std::memory_order_relaxed);
-        rmsR.store(std::sqrt(meanR), std::memory_order_relaxed);
-        rmsStereo.store(std::sqrt(meanStereo), std::memory_order_relaxed);
+        // 750 ms power-domain smoothing makes the displayed RMS a readable estimate,
+        // independent of small DAW audio-block sizes. The snapshot button freezes it.
+        const double blockDuration = static_cast<double>(count) / juce::jmax(1.0, sampleRate);
+        const double rmsAlpha = 1.0 - std::exp(-blockDuration / 0.75);
+        if (!hasRmsSmoothData)
+        {
+            rmsSmoothLPower = meanL;
+            rmsSmoothRPower = meanR;
+            rmsSmoothStereoPower = meanStereo;
+            hasRmsSmoothData = true;
+        }
+        else
+        {
+            rmsSmoothLPower += rmsAlpha * (meanL - rmsSmoothLPower);
+            rmsSmoothRPower += rmsAlpha * (meanR - rmsSmoothRPower);
+            rmsSmoothStereoPower += rmsAlpha * (meanStereo - rmsSmoothStereoPower);
+        }
+        rmsL.store(static_cast<float>(std::sqrt(std::max(0.0, rmsSmoothLPower))), std::memory_order_relaxed);
+        rmsR.store(static_cast<float>(std::sqrt(std::max(0.0, rmsSmoothRPower))), std::memory_order_relaxed);
+        rmsStereo.store(static_cast<float>(std::sqrt(std::max(0.0, rmsSmoothStereoPower))), std::memory_order_relaxed);
         correlation.store(static_cast<float>(juce::jlimit(-1.0, 1.0, cross / denom)), std::memory_order_relaxed);
 
         const float lDb = toDb(std::sqrt(meanL));
