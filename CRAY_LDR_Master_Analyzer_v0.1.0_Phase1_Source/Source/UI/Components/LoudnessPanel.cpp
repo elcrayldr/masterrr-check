@@ -5,7 +5,8 @@ namespace CrayLdr
 {
     LoudnessPanel::LoudnessPanel()
     {
-        setTooltip("LUFS I (integrado): loudness medio del programa completo; es la lectura que debes comparar con la meta final. LUFS S (3 s): nivel de la sección actual. LUFS M (400 ms): cambios rápidos. RMS: energía media; LRA: rango de loudness; Crest: pico frente a RMS; PSR: pico verdadero frente a loudness short-term.");
+        setTooltip("Pulsa directamente el número grande de LUFS I para reiniciar la medición y realizar una nueva estimación. Reproduce el tema completo; al detener la reproducción, la última lectura queda como resultado. LUFS S (3 s) y LUFS M (400 ms) muestran la sección actual.");
+        setMouseCursor(juce::MouseCursor::PointingHandCursor);
     }
 
     void LoudnessPanel::setData(const LoudnessMetrics& m, const TargetProfile& target, ViewMode mode)
@@ -16,7 +17,7 @@ namespace CrayLdr
         repaint();
     }
 
-    void LoudnessPanel::paint(juce::Graphics& g)
+    void LoudnessPanel::mouseDown(const juce::MouseEvent& event)\n    {\n        const bool primaryReadoutHit = viewMode == ViewMode::Minimal\n            ? (event.x >= 12 && event.x < static_cast<int>(getWidth() * 0.56f) && event.y >= 18 && event.y < 76)\n            : (event.x >= 12 && event.x < 154 && event.y >= 22 && event.y < 94);\n        if (primaryReadoutHit && onResetMeasurement)\n            onResetMeasurement();\n    }\n\n    void LoudnessPanel::paint(juce::Graphics& g)
     {
         auto b = getLocalBounds().toFloat();
         if (viewMode != ViewMode::Minimal)
